@@ -66,7 +66,9 @@ footer .in{padding-block:22px 30px;color:var(--soft);font-size:14px}
    versions      one or two. One hides the switch.
    step          [time, name, note, {map, tel, link:[label,url]}], extras optional
    book          [by when, what and price, note with the cancellation rule, {tel, link}]
-   cost.items    [label, number], tax included, must add up to cost.total
+   cost          currency symbol, total, and items as [label, number] with tax included. Items
+                 must add up to total. With any price unknown, leave out total, and the page
+                 says it isn't confirmed
    Leave out any field you couldn't verify. */
 const spa=['2 pm','Outdoor spa until late','Hot pools, saunas and a cold plunge. Dinner is on site.',{map:'Example Nordic Spa'}];
 const home=['2 pm','Drive home','About 5 hours plus a stop.'];
@@ -89,7 +91,7 @@ const T={
   ['Today','Two-bedroom suite, $160 for the night','Free cancellation before Jan 1.',{link:['Open listing','https://example.com/stay']}],
   ['Today','Spa, Sat 2 pm, two people','$100 each plus tax. Full refund up to 48 hours before.',{tel:'555 0101'}],
   ['Wed Dec 30','Call the rental shop','Ask for two bikes, two ski sets and holiday hours.',{tel:'555 0100'}]],
- cost:{total:235,note:'Tax included. Rentals, food and gas are extra.',items:[['Spa',115],['Half the suite',80],['Trail passes',40]]},
+ cost:{currency:'$',total:235,note:'Tax included. Rentals, food and gas are extra.',items:[['Spa',115],['Half the suite',80],['Trail passes',40]]},
  pack:['Swimsuit and sandals','Base layer, fleece, windproof shell','Warm gloves and two pairs of wool socks'],
  foot:'Sample plan. Prices and conditions checked on (date).'};
 
@@ -105,9 +107,10 @@ const draw=n=>{$('days').innerHTML=T.versions[n].days.map(d=>`<div><h3>${e(d.nam
 if(T.versions.length>1){$('sw').hidden=false;$('sw').innerHTML=T.versions.map((v,i)=>`<button id="v${i}">${e(v.name)}</button>`).join('');
  T.versions.forEach((_,i)=>$('v'+i).onclick=()=>draw(i))}
 draw(0);
-$('book').innerHTML=T.book.map(([w,b,p,x])=>`<div class="r"><b>${e(w)}</b><div><strong>${e(b)}</strong><p>${e(p)}</p>${extra(x)}</div></div>`).join('');
-$('total').textContent='About $'+T.cost.total;$('cost-n').textContent=T.cost.note;
-const top=Math.max(...T.cost.items.map(x=>x[1]));
-$('cost').innerHTML=T.cost.items.map(([n,v])=>`<div class="bar"><span>${e(n)}</span><i style="width:${v/top*100}%"></i><b>$${e(v)}</b></div>`).join('');
-$('pack').innerHTML=T.pack.map(x=>`<li>${e(x)}</li>`).join('');$('foot').textContent=T.foot;
+$('book').innerHTML=(T.book||[]).map(([w,b,p,x])=>`<div class="r"><b>${e(w)}</b><div><strong>${e(b)}</strong><p>${e(p)}</p>${extra(x)}</div></div>`).join('');
+const C=T.cost||{},items=C.items||[],cur=C.currency||'$',top=Math.max(1,...items.map(x=>x[1]));
+$('total').textContent=C.total==null?'Not confirmed yet':`About ${cur}${C.total}`;
+$('cost-n').textContent=C.note||(C.total==null?'Check prices when you book.':'');
+$('cost').innerHTML=items.map(([n,v])=>`<div class="bar"><span>${e(n)}</span><i style="width:${v/top*100}%"></i><b>${e(cur+v)}</b></div>`).join('');
+$('pack').innerHTML=(T.pack||[]).map(x=>`<li>${e(x)}</li>`).join('');$('foot').textContent=T.foot||'';
 }</script></body></html>
