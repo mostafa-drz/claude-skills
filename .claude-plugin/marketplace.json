@@ -275,6 +275,7 @@
       "license": "MIT",
       "keywords": [
         "accessibility",
+        "adventure",
         "analysis",
         "anti-perfectionism",
         "articles",
@@ -284,8 +285,7 @@
         "charts",
         "checklist",
         "communication",
-        "comparison",
-        "daily-routine"
+        "comparison"
       ],
       "skills": [
         "./desktop/day-timeline",
@@ -294,6 +294,7 @@
         "./desktop/make-it-itinerary",
         "./desktop/make-it-runbook",
         "./desktop/one-thing-today",
+        "./desktop/quick-adventure",
         "./desktop/remarkable-memory",
         "./desktop/research-assistant",
         "./desktop/take-care-of-my-plant",

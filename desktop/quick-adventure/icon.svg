@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>A cabin under a mountain, with a trail leading to it</title>
+  <g stroke="#9ca3af" opacity="0.55">
+    <path d="M4 34 17 12l8 13 4-6 15 15"/>
+    <path d="M6 43c8 0 7-5 14-5" stroke-dasharray="1.5 3.5"/>
+  </g>
+  <path d="M22 32l9-7 9 7M24.5 30.5V41h13V30.5" stroke="#ff5722"/>
+  <path d="M29 41v-5h4v5" stroke="#ff5722"/>
+  <circle cx="37" cy="10" r="3" fill="#ff5722" stroke="none"/>
+</svg>
