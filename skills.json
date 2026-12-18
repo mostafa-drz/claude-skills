@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-17",
+  "updated": "2026-12-18",
   "repo": "https://github.com/mostafa-drz/claude-skills",
   "skills": [
     {
@@ -789,6 +789,25 @@
       "icon": "https://raw.githubusercontent.com/mostafa-drz/claude-skills/main/desktop/one-thing-today/icon.svg",
       "url": "https://github.com/mostafa-drz/claude-skills/blob/main/desktop/one-thing-today/SKILL.md",
       "sideEffects": true
+    },
+    {
+      "name": "quick-adventure",
+      "platform": "desktop",
+      "description": "Turns a one-line brief into a short trip plan: picks one destination and dates, checks conditions, prices and booking rules online, adds a backup version for bad weather, and delivers one illustrated page. Use for \"quick adventure\", \"plan us a fun weekend\", \"what could we do for 2 days\", or \"nothing planned for the holidays\". For organising a trip already discussed in the chat, use make-it-itinerary instead.",
+      "trigger": "Saying 'quick adventure' with a rough brief (who, when, what sounds fun), or asking what to do with a free weekend or holiday.",
+      "tags": [
+        "travel",
+        "adventure",
+        "weekend",
+        "trip-planning",
+        "outdoors",
+        "verification",
+        "artifact",
+        "desktop"
+      ],
+      "icon": "https://raw.githubusercontent.com/mostafa-drz/claude-skills/main/desktop/quick-adventure/icon.svg",
+      "url": "https://github.com/mostafa-drz/claude-skills/blob/main/desktop/quick-adventure/SKILL.md",
+      "sideEffects": false
     },
     {
       "name": "remarkable-memory",

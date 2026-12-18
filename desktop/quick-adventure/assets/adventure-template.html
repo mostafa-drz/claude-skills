@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 1. Title and description: name the place and season, never a person. -->
+<title>Winter spa weekend</title>
+<meta name="claude:search" content="A two-day winter trip plan for two friends: fat biking, easy cross-country skiing and an outdoor spa. Switch between a snow and a no-snow version. Shows bookings, map links, cost per person and packing. Dark illustrated page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* 2. Colours from the place. --hot is the one accent, --onhot is text on it. */
+:root{color-scheme:dark;--bg:#0f2b2a;--deep:#0a1f1f;--line:#2f5a56;--ink:#f1f6f2;--soft:#b5cbc4;--hot:#ff8562;--onhot:#2a0f07}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1000px;margin-inline:auto;padding-inline:max(5vw,16px)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,7vw,52px);line-height:1.05;font-weight:800}
+h2{font-size:clamp(25px,4.5vw,34px);line-height:1.1;font-weight:800;margin-bottom:18px}
+a{color:var(--hot);text-underline-offset:3px}:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+section{padding-block:clamp(34px,6vw,60px)}.deep{background:var(--deep)}[hidden]{display:none!important}
+.hero svg{display:block;width:100%;height:clamp(230px,40vw,400px)}.hero .in{padding-block:26px 34px}
+.hero p{font-size:18px;max-width:60ch;margin-top:12px;color:var(--soft)}.hero b{color:var(--ink)}
+.risk{background:var(--hot);color:var(--onhot)}.risk section{padding-block:30px}.risk h2{margin-bottom:8px}
+.risk p{max-width:68ch}.risk p+p{margin-top:10px}.risk a{color:inherit}.risk :focus-visible{outline-color:var(--onhot)}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:26px}
+.sw button{font:600 16px Figtree,system-ui,sans-serif;min-height:46px;padding:0 20px;border-radius:23px;border:2px solid var(--soft);background:none;color:var(--ink);cursor:pointer}
+.sw button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--deep)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:36px}
+.cols h3{font-size:22px;font-weight:800;margin-bottom:12px}
+.st{display:grid;grid-template-columns:66px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.st time,.r>b{font-weight:800;color:var(--hot)}.st b,.r strong{display:block;font-size:17px;line-height:1.3}
+.st p,.r p{color:var(--soft)}.l{display:flex;flex-wrap:wrap;gap:0 16px;font-size:15px}.l>*{padding:8px 0}
+.r{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:6px 20px;padding:16px 0;border-top:1px solid var(--line)}
+.big{font-size:44px;font-weight:800;line-height:1}.note{color:var(--soft);margin:8px 0 14px}
+.bar{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 64px;gap:12px;align-items:center;padding:7px 0}
+.bar i{display:block;height:22px;background:var(--soft);border-radius:3px}.bar b{text-align:right}
+ul{margin:0;padding-left:20px}li{margin:7px 0}
+footer .in{padding-block:22px 30px;color:var(--soft);font-size:14px}
+@media(max-width:560px){.r{grid-template-columns:1fr}.bar{grid-template-columns:104px minmax(0,1fr) 60px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<header class="hero">
+<!-- 3. Hero scene: redraw for this trip. Keep viewBox, aspect setting and an aria-label. -->
+<svg viewBox="0 0 1000 400" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A steaming outdoor hot pool beside a lit sauna cabin in a snowy forest at night">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1f2a"/><stop offset="1" stop-color="#2c6a68"/></linearGradient>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fe0d2"/><stop offset="1" stop-color="#2f8f88"/></linearGradient>
+<g id="t"><path d="M0-120C9-92 22-78 34-70 22-70 18-68 18-68 26-44 40-32 52-24 36-25 28-22 28-22 36-6 50 4 62 10H-62C-50 4-36-6-28-22-28-22-36-25-52-24-40-32-26-44-18-68-18-68-22-70-34-70-22-78-9-92 0-120Z"/><path d="M0-120C9-92 22-78 34-70 14-74 4-92 0-120ZM18-68C26-44 40-32 52-24 32-30 22-46 18-68Z" fill="#e6f1ec"/></g></defs>
+<rect width="1000" height="400" fill="url(#s)"/><circle cx="770" cy="78" r="30" fill="#f4f1df"/>
+<g fill="#fff" opacity=".75"><circle cx="120" cy="60" r="2"/><circle cx="260" cy="36" r="2.5"/><circle cx="410" cy="84" r="2"/><circle cx="560" cy="40" r="2"/><circle cx="660" cy="110" r="2"/><circle cx="900" cy="50" r="2.5"/><circle cx="330" cy="128" r="1.6"/></g>
+<path d="M0 230C160 150 270 196 420 190 590 180 690 130 1000 214V400H0Z" fill="#28605e"/>
+<g fill="#1b4a48"><use href="#t" transform="translate(70 262) scale(.8)"/><use href="#t" transform="translate(180 252) scale(.62)"/><use href="#t" transform="translate(430 250) scale(.66)"/><use href="#t" transform="translate(520 256) scale(.85)"/><use href="#t" transform="translate(900 262) scale(.9)"/></g>
+<path d="M0 278C220 236 400 262 600 262 790 262 880 244 1000 268V400H0Z" fill="#dcebe6"/>
+<g><path d="M640 190H840V290H640Z" fill="#6b3f2e"/><path d="M780 190H840V290H780Z" fill="#4f2d22"/><path d="M618 196 740 128 862 196Z" fill="#f3f8f5"/><path d="M740 128 862 196H800Z" fill="#c4d9d3"/><path d="M664 214H712V290H664Z" fill="#3a2019"/><rect x="730" y="214" width="38" height="36" fill="#ffc07a"/><path d="M749 214V250M730 232H768" stroke="#6b3f2e" stroke-width="4"/><path d="M730 290 768 290 800 322H700Z" fill="#ffc07a" opacity=".45"/><rect x="796" y="120" width="16" height="46" fill="#3a2019"/></g>
+<ellipse cx="350" cy="332" rx="232" ry="50" fill="#a9c6be"/><ellipse cx="350" cy="326" rx="222" ry="45" fill="#8a6148"/><ellipse cx="350" cy="326" rx="204" ry="37" fill="url(#w)"/>
+<g><circle cx="300" cy="304" r="15" fill="#c98f6e"/><path d="M284 301C286 284 314 284 316 301Z" fill="#ff8562"/><path d="M274 330C278 314 322 314 326 330Z" fill="#c98f6e"/><circle cx="392" cy="306" r="15" fill="#b97d5d"/><path d="M376 303C378 286 406 286 408 303Z" fill="#f1f6f2"/><path d="M366 332C370 316 414 316 418 332Z" fill="#b97d5d"/></g>
+<g fill="none" stroke="#f1f6f2" stroke-width="12" stroke-linecap="round" opacity=".28"><path d="M220 290C196 258 244 236 218 198"/><path d="M346 280C322 244 372 220 344 176"/><path d="M470 292C448 262 494 240 470 206"/></g>
+<g fill="#123331"><use href="#t" transform="translate(36 372) scale(1.5)"/><use href="#t" transform="translate(962 380) scale(1.6)"/></g>
+</svg>
+<div class="in"><h1 id="title"></h1><p id="lead"></p></div></header>
+<div class="risk" id="risk" hidden><section class="in"><h2 id="risk-h"></h2><p id="risk-p"></p><p id="risk-d"></p></section></div>
+<section class="in"><h2>The plan</h2><div class="sw" id="sw" hidden></div><div class="cols" id="days"></div></section>
+<div class="deep"><section class="in"><h2>What to book</h2><div id="book"></div></section></div>
+<section class="in"><div class="cols"><div><h2>Cost per person</h2><p class="big" id="total"></p><p class="note" id="cost-n"></p><div id="cost"></div></div>
+<div><h2>Pack</h2><ul id="pack"></ul></div></div></section>
+<footer class="deep"><div class="in" id="foot"></div></footer>
+<script>{
+/* 4. All content. EVERY FACT BELOW IS A SAMPLE: replace it, leave nothing over.
+   Text is plain text, not HTML.
+   when + lead   dates and place in bold, then who and how it fits together
+   risk          the one thing that could go wrong, or null. decide = day, what to check, link
+   versions      one or two. One hides the switch.
+   step          [time, name, note, {map, tel, link:[label,url]}], extras optional
+   book          [by when, what and price, note with the cancellation rule, {tel, link}]
+   cost          currency symbol, total, and items as [label, number] with tax included. Items
+                 must add up to total. With any price unknown, leave out total, and the page
+                 says it isn't confirmed
+   Leave out any field you couldn't verify. */
+const spa=['2 pm','Outdoor spa until late','Hot pools, saunas and a cold plunge. Dinner is on site.',{map:'Example Nordic Spa'}];
+const home=['2 pm','Drive home','About 5 hours plus a stop.'];
+const T={
+ title:'Fat bikes, easy skis and a night at the hot pools',
+ when:'Sat Jan 2 to Sun Jan 3, in the hills.',
+ lead:'Drive up Friday evening, so both days are full.',
+ risk:{title:'There is no snow there yet',
+  text:'The park report showed no trails open this week. The plan has a second version in case it stays bare. The spa works in both.',
+  decide:'Decide Wed Dec 30:',check:'look at the trail report, then pick a version. Both bookings can still be cancelled for free that day.',
+  link:['Trail report','https://example.com/conditions']},
+ versions:[
+  {name:"If there's snow",days:[
+   {name:'Saturday',steps:[['9:30','Fat biking','Rent at the trailhead and ask for the easiest loop.',{map:'Example Trail Centre',tel:'555 0100'}],spa]},
+   {name:'Sunday',steps:[['10 am','Easy cross-country ski','Flat green trail, about 90 minutes.',{map:'Example Trail Centre'}],home]}]},
+  {name:"If there's no snow",days:[
+   {name:'Saturday',steps:[['9:30','Winter hike','Walking trails are free. Rent cleats if it is icy.',{map:'Example Visitor Centre'}],spa]},
+   {name:'Sunday',steps:[['10 am','Man-made ski loop','Short, but open when the park is not.',{link:['Status','https://example.com/loop']}],home]}]}],
+ book:[
+  ['Today','Two-bedroom suite, $160 for the night','Free cancellation before Jan 1.',{link:['Open listing','https://example.com/stay']}],
+  ['Today','Spa, Sat 2 pm, two people','$100 each plus tax. Full refund up to 48 hours before.',{tel:'555 0101'}],
+  ['Wed Dec 30','Call the rental shop','Ask for two bikes, two ski sets and holiday hours.',{tel:'555 0100'}]],
+ cost:{currency:'$',total:235,note:'Tax included. Rentals, food and gas are extra.',items:[['Spa',115],['Half the suite',80],['Trail passes',40]]},
+ pack:['Swimsuit and sandals','Base layer, fleece, windproof shell','Warm gloves and two pairs of wool socks'],
+ foot:'Sample plan. Prices and conditions checked on (date).'};
+
+const $=i=>document.getElementById(i);
+const e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const a=([t,u])=>/^https:\/\//.test(u)?`<a href="${e(u)}">${e(t)}</a>`:'';
+const extra=(x={})=>{const h=(x.map?a(['Map','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.map)]):'')+(x.link?a(x.link):'')+(x.tel?`<span>${e(x.tel)}</span>`:'');return h&&`<div class="l">${h}</div>`};
+$('title').textContent=T.title;$('lead').innerHTML=`<b>${e(T.when)}</b> ${e(T.lead)}`;
+if(T.risk){$('risk').hidden=false;$('risk-h').textContent=T.risk.title;$('risk-p').textContent=T.risk.text;
+ $('risk-d').innerHTML=`<b>${e(T.risk.decide)}</b> ${e(T.risk.check)} ${T.risk.link?a(T.risk.link):''}`}
+const draw=n=>{$('days').innerHTML=T.versions[n].days.map(d=>`<div><h3>${e(d.name)}</h3>${d.steps.map(([t,b,p,x])=>`<div class="st"><time>${e(t)}</time><div><b>${e(b)}</b><p>${e(p)}</p>${extra(x)}</div></div>`).join('')}</div>`).join('');
+ T.versions.forEach((_,i)=>$('v'+i)?.setAttribute('aria-pressed',i===n))};
+if(T.versions.length>1){$('sw').hidden=false;$('sw').innerHTML=T.versions.map((v,i)=>`<button id="v${i}">${e(v.name)}</button>`).join('');
+ T.versions.forEach((_,i)=>$('v'+i).onclick=()=>draw(i))}
+draw(0);
+$('book').innerHTML=(T.book||[]).map(([w,b,p,x])=>`<div class="r"><b>${e(w)}</b><div><strong>${e(b)}</strong><p>${e(p)}</p>${extra(x)}</div></div>`).join('');
+const C=T.cost||{},items=C.items||[],cur=C.currency||'$',top=Math.max(1,...items.map(x=>x[1]));
+$('total').textContent=C.total==null?'Not confirmed yet':`About ${cur}${C.total}`;
+$('cost-n').textContent=C.note||(C.total==null?'Check prices when you book.':'');
+$('cost').innerHTML=items.map(([n,v])=>`<div class="bar"><span>${e(n)}</span><i style="width:${v/top*100}%"></i><b>${e(cur+v)}</b></div>`).join('');
+$('pack').innerHTML=(T.pack||[]).map(x=>`<li>${e(x)}</li>`).join('');$('foot').textContent=T.foot||'';
+}</script></body></html>

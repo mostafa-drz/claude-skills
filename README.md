@@ -55,7 +55,7 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | **personal-and-research** — Shopping research, screenshot and handwritten-note memory, wellbeing recaps. | `emotional-recap`, `organize-screenshots`, `remarkable-memory`, `screenshots-memory`, `shop-research`, `should-i-buy`, `weather` | `/plugin install personal-and-research --marketplace mostafa-drz/claude-skills` |
 | **creative** — Brand-consistent images, voiceovers, short videos, carousels and SVG art. | `creative-studio`, `svg-art` | `/plugin install creative --marketplace mostafa-drz/claude-skills` |
 | **skill-authoring** — Create, extract, audit and publish Claude skills. | `audit-skills`, `extract-skill`, `publish-skills`, `skill-creator` | `/plugin install skill-authoring --marketplace mostafa-drz/claude-skills` |
-| **everyday-assistant** — Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants. | `day-timeline`, `inbox-catchup`, `learn-today`, `make-it-itinerary`, `make-it-runbook`, `one-thing-today`, `remarkable-memory`, `research-assistant`, `take-care-of-my-plant`, `which-chart`, `which-to-buy` | `/plugin install everyday-assistant --marketplace mostafa-drz/claude-skills` |
+| **everyday-assistant** — Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants. | `day-timeline`, `inbox-catchup`, `learn-today`, `make-it-itinerary`, `make-it-runbook`, `one-thing-today`, `quick-adventure`, `remarkable-memory`, `research-assistant`, `take-care-of-my-plant`, `which-chart`, `which-to-buy` | `/plugin install everyday-assistant --marketplace mostafa-drz/claude-skills` |
 
 ### Claude Code (51)
 
@@ -113,7 +113,7 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | [`/workday-summary`](code/workday-summary/SKILL.md) | Summarizes work done today into timesheet-ready bullet points. | Yes |
 | [`/workflow-advisor`](code/workflow-advisor/SKILL.md) | Analyzes recent Claude Code conversations and local Claude state (skills, settings, memory files, CLAUDE.md), researches the latest Claude Code features and best practices online, and suggests one workflow improvement at a time with reasoning and a concrete action item. | Yes |
 
-### Claude Desktop (11)
+### Claude Desktop (12)
 
 | Skill | What it does | Side effects |
 |---|---|---|
@@ -123,6 +123,7 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | <img src="desktop/make-it-itinerary/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/make-it-itinerary`](desktop/make-it-itinerary/SKILL.md) | Turns an existing travel conversation into a day-by-day trip itinerary. | No |
 | <img src="desktop/make-it-runbook/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/make-it-runbook`](desktop/make-it-runbook/SKILL.md) | Turns the current conversation into a trackable, phase-by-phase runbook: a page with a checkbox per step, a progress bar, amber bars for forced waits, notes for warnings, and copyable literal values (commands, DNS records, amounts). | No |
 | <img src="desktop/one-thing-today/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/one-thing-today`](desktop/one-thing-today/SKILL.md) | Picks the ONE thing to focus on today, for work, personal life or any area, from connected apps and memory, with why and a first step. | Yes |
+| <img src="desktop/quick-adventure/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/quick-adventure`](desktop/quick-adventure/SKILL.md) | Turns a one-line brief into a short trip plan: picks one destination and dates, checks conditions, prices and booking rules online, adds a backup version for bad weather, and delivers one illustrated page. | No |
 | <img src="desktop/remarkable-memory/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/remarkable-memory`](desktop/remarkable-memory/SKILL.md) | Turns handwritten reMarkable notes into a queryable semantic memory, on Claude Desktop. | Yes |
 | [`/research-assistant`](desktop/research-assistant/SKILL.md) | Researches a topic systematically and produces a structured briefing. | No |
 | <img src="desktop/take-care-of-my-plant/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/take-care-of-my-plant`](desktop/take-care-of-my-plant/SKILL.md) | Identifies a plant from a photo, builds a care profile, and keeps its watering, feeding and repotting history in a store the user already has — Filesystem, Google Drive, or Notion. | Yes |
