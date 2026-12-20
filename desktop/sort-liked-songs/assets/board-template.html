@@ -21,7 +21,7 @@
 <style>
 :root{
   --bg:#f6f4f1; --surface:#ffffff; --ink:#15120f; --muted:#6a635b; --line:#e6e1da;
-  --accent:#e2522b; --accent-strong:#c2401c; --on-accent:#ffffff; --accent-soft:#fbe6de; --guess:#7a5cff; --guess-soft:#ece7ff; --bar:#d3ccc2;
+  --accent:#e2522b; --accent-strong:#c2401c; --on-accent:#ffffff; --accent-soft:#fbe6de; --guess:#5b3fd9; --guess-soft:#ece7ff; --tag-artist:#a83714; --bar:#d3ccc2;
   --display:"Bricolage Grotesque",-apple-system,"Segoe UI",Roboto,sans-serif;
   --body:"Instrument Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -30,7 +30,7 @@
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#110f0d; --surface:#1a1714; --ink:#f4efe9; --muted:#a39a90; --line:#2c2722;
-    --accent:#ff7a52; --accent-strong:#ff7a52; --on-accent:#15120f; --accent-soft:#3a2219; --guess:#a996ff; --guess-soft:#251f40; --bar:#4a423a; color-scheme:dark;
+    --accent:#ff7a52; --accent-strong:#ff7a52; --on-accent:#15120f; --accent-soft:#3a2219; --guess:#a996ff; --guess-soft:#251f40; --tag-artist:#ff7a52; --bar:#4a423a; color-scheme:dark;
   }
 }
 *{box-sizing:border-box}
@@ -80,7 +80,7 @@ h1 em{font-style:normal;color:var(--accent)}
 .pick .to{font-size:14.5px;min-width:0;overflow-wrap:anywhere}
 .pick .to b{font-weight:600}
 .tag{font:500 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;border-radius:99px;padding:1px 7px;margin-left:6px;white-space:nowrap;vertical-align:1px}
-.tag.artist{background:var(--accent-soft);color:var(--accent-strong)}
+.tag.artist{background:var(--accent-soft);color:var(--tag-artist)}
 .tag.judgment{background:var(--guess-soft);color:var(--guess)}
 .tag.user{background:var(--line);color:var(--ink)}
 .tag.also{background:transparent;border:1px solid var(--line);color:var(--muted)}
@@ -129,13 +129,13 @@ footer{margin-top:30px;font-size:12.5px;color:var(--muted)}
     <div class="tally" id="tally" aria-label="Songs going to each playlist"></div>
   </header>
   <div class="filters" role="toolbar" aria-label="Show">
-    <button class="seg" data-f="all" aria-pressed="true">All<span class="num" data-n="all"></span></button>
-    <button class="seg" data-f="sure" aria-pressed="false">Sure<span class="num" data-n="sure"></span></button>
-    <button class="seg" data-f="maybe" aria-pressed="false">Check these<span class="num" data-n="maybe"></span></button>
-    <button class="seg" data-f="none" aria-pressed="false">No home<span class="num" data-n="none"></span></button>
+    <button class="seg" data-f="all" aria-pressed="true">All <span class="num" data-n="all"></span></button>
+    <button class="seg" data-f="sure" aria-pressed="false">Sure <span class="num" data-n="sure"></span></button>
+    <button class="seg" data-f="maybe" aria-pressed="false">Check these <span class="num" data-n="maybe"></span></button>
+    <button class="seg" data-f="none" aria-pressed="false">No home <span class="num" data-n="none"></span></button>
     <span class="spacer"></span>
-    <button class="link-btn" id="tick-all">Tick all</button>
-    <button class="link-btn" id="tick-none">Untick all</button>
+    <button class="link-btn" id="tick-all">Tick shown</button>
+    <button class="link-btn" id="tick-none">Untick shown</button>
     <button class="link-btn" id="tick-reset">Reset</button>
   </div>
   <ol class="songs" id="songs"></ol>
@@ -219,9 +219,10 @@ footer{margin-top:30px;font-size:12.5px;color:var(--muted)}
   if (!plan.songs.length) {
     h1.textContent = "All sorted.";
   } else {
-    h1.appendChild(document.createTextNode(plural(plan.songs.length, "new like", "new likes") + ", "));
-    h1.appendChild(el("em", null, String(placed)));
-    h1.appendChild(document.createTextNode(placed === 1 ? " has a home." : " have a home."));
+    var sureN = plan.songs.filter(function (s) { return cls(s) === "sure"; }).length;
+    h1.appendChild(document.createTextNode(plural(plan.songs.length, "new like", "new likes") + ": "));
+    h1.appendChild(el("em", null, String(sureN)));
+    h1.appendChild(document.createTextNode(" sure" + (placed > sureN ? ", " + (placed - sureN) + " to check." : ".")));
   }
   var sub = [];
   if (plan.scanned) sub.push("Read your " + plural(plan.scanned, "newest like", "newest likes"));
@@ -273,8 +274,18 @@ footer{margin-top:30px;font-size:12.5px;color:var(--muted)}
         var lab = el("label", "pick");
         var pname = (byUri[p.playlist] || {}).name || p.playlist;
         var cb = el("input"); cb.type = "checkbox"; cb.checked = !!ticked[key];
-        cb.setAttribute("aria-label", "Add " + s.name + " to " + pname + " (" + key + ")");
-        cb.addEventListener("change", function () { ticked[key] = cb.checked; store.set(ticked); update(); });
+        var closeCall = p.rank === "alt" || (k === 0 && s.picks[1] && s.picks[1].rank === "alt");
+        cb.setAttribute("aria-label", "Add " + s.name + " to " + pname + ", " + (BASIS[p.basis] || p.basis) + ", " +
+          pct(p.confidence) + (closeCall ? ", close call" : "") + " (" + key + ")");
+        cb.addEventListener("change", function () {
+          ticked[key] = cb.checked;
+          // The two sides of a close call are either/or: ticking one unticks the other.
+          if (cb.checked && closeCall) {
+            var other = (i + 1) + (k ? "a" : "b");
+            if (boxes[other]) { boxes[other].checked = false; ticked[other] = false; }
+          }
+          store.set(ticked); update();
+        });
         boxes[key] = cb;
         lab.appendChild(cb);
         var to = el("span", "to");
@@ -322,6 +333,7 @@ footer{margin-top:30px;font-size:12.5px;color:var(--muted)}
       });
       d.appendChild(ls);
       var b = el("button", "btn", "Copy “make this playlist”");
+      b.setAttribute("aria-label", "Copy the prompt to make the playlist " + sg.name);
       b.addEventListener("click", function () {
         copyText("sort-liked-songs: make playlist idea " + (n + 1) + " (" + sg.name + ") from plan " + plan.id + ".",
           "Copied. Paste it in the chat; Claude shows the new playlist's name and songs before making it.");
@@ -346,7 +358,17 @@ footer{margin-top:30px;font-size:12.5px;color:var(--muted)}
       document.getElementById("ideas").hidden = !ideas.length || (f !== "all" && f !== "none");
     });
   });
-  function setAll(v) { moves.forEach(function (m) { ticked[m.key] = v === null ? !!m.pick.checked : v; if (boxes[m.key]) boxes[m.key].checked = ticked[m.key]; }); store.set(ticked); update(); }
+  // Tick and untick act on the songs the filter shows. Ticking skips the second side of a
+  // close call, which stays the user's choice; Reset goes back to the plan's own ticks.
+  function setAll(v) {
+    moves.forEach(function (m) {
+      var shown = !list.children[m.song].hidden;
+      if (v === null) ticked[m.key] = !!m.pick.checked;
+      else if (shown && !(v && m.pick.rank === "alt")) ticked[m.key] = v;
+      if (boxes[m.key]) boxes[m.key].checked = ticked[m.key];
+    });
+    store.set(ticked); update();
+  }
   document.getElementById("tick-all").addEventListener("click", function () { setAll(true); });
   document.getElementById("tick-none").addEventListener("click", function () { setAll(false); });
   document.getElementById("tick-reset").addEventListener("click", function () { setAll(null); });

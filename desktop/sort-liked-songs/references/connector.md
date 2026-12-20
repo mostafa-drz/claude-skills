@@ -57,12 +57,14 @@ confirms the targets, pre-ticked except:
 - dated or one-off names: a month or a year in the name ("Road trip May 25",
   "Party 14 Feb", "2023"), "Test", "My Playlist #N", "New Playlist";
 - copies of Liked Songs: "Liked", "Likes", "Collection", "Backup" or "Export" in the
-  name (and `score.py` sets aside any playlist holding 80% or more of the likes read);
+  name. These are **mirrors**, not excluded: ask once, then list them under `mirrors`
+  in library.json and the saved line, and never read them again. `score.py` also sets
+  aside any playlist holding 80% or more of 20+ likes read;
 - names that are a person ("For Sam"), unless the user says otherwise.
 
 Small but thematic playlists stay ticked: "Old Tehran Radio" with one song is a fine
-target, because its name says what belongs there. Unticked playlists become **excluded**:
-not targets, but their songs still count as sorted. Mirrors are neither.
+target, because its name says what belongs there. Other unticked playlists become
+**excluded**: not targets, but their songs still count as sorted. Mirrors are neither.
 
 With up to 4 candidates, use the quick-pick tool. With 5 to 8, ask in two rounds of 4.
 With more, one numbered message ("reply with the numbers to leave out, or 'ok'"), the
@@ -75,11 +77,17 @@ pre-unticked ones marked. Save the answer in the [saved state](#saved-state).
   response's `explanations` carries `RESULTS_FILTERED_LICENSING` with an `affected_count`;
   add those up as `hidden`, only on pages read in full. On one library, 30 of the first
   180 likes were hidden.
-- **Liked Songs page 1 first.** If its newest song is the saved `newest` bookmark, nothing
-  is new: say so in one line and stop, before reading any playlist.
-- Then each target and excluded playlist: every page up to 600 tracks (10 calls). For a
-  bigger one, read the first and last 2 pages and say in the closing line that its
-  duplicate check is partial; apply re-reads it in full before adding anything.
+- **Normal run: Liked Songs page 1 first.** If its newest song is the saved `newest`
+  bookmark, nothing is new on top: say so in one line, add "say **keep going** for older
+  likes" when the saved line has `backlog=yes`, and stop before reading any playlist.
+  keep going skips this check.
+- Then each target and excluded playlist, **at most 3 pages (180 tracks)** each: that's
+  plenty of evidence, and it keeps a run near 20 to 30 calls. For a bigger playlist, read
+  its first and last page and say in the closing line that its duplicate check is
+  partial; apply re-reads every touched playlist in full before adding anything.
+- **Budget**: everything a read returns lands in the conversation, about 0.8 KB per
+  track. Keep a run to roughly 1,000 tracks read in total (playlists plus likes). With
+  many big playlists, read fewer pages of the largest ones rather than skipping any.
 - Then the rest of Liked Songs, newest first: **page 1 is the newest likes**. That's
   inferred from the content (recent releases first, old catalogue last), not documented,
   so the bookmark is a convenience; the membership check is the real guard.
@@ -93,14 +101,20 @@ A like is **new** when it is in none of the user's own playlists (targets **and*
 excluded ones: the user already placed it). `score.py` does that check; the agent only
 decides how far to read.
 
-**Normal run**: read newest first and stop at the saved `newest` bookmark or the scan cap
-(default 300 likes), whichever comes first. `liked` in library.json holds every like
-read above the bookmark; the script keeps the newest 50 new ones for the board and
-counts the rest as `more_new`.
+**Normal run**: read newest first and stop at the saved `newest` bookmark (on a first
+run, the end of Liked Songs) or the scan cap (default 300 likes), whichever comes first.
+`liked` in library.json holds every like read above the bookmark; the script keeps the
+newest 50 new ones for the board and counts the rest as `more_new`.
 
-**keep going**: page down to the saved `oldest` bookmark without keeping those likes,
-then read on, counting the scan cap from there. `liked` holds only the likes after the
-bookmark.
+**keep going**: when the saved line has a gap, page down to the gap's `from` song and
+read from just after it to its `to` song; otherwise page past the saved `oldest` and
+read on toward the end. Count the scan cap from the start point. `liked` holds only the
+likes read after the start point.
+
+Either way, set `"reached": true` in library.json when the read got to its stop point
+(the bookmark, the gap's end, or the end of Liked Songs) and `false` when the scan cap
+stopped it first, and copy the saved bookmarks into `saved`. `score.py` then works out
+exactly what to save next, gaps included, so no part of Liked Songs is skipped.
 
 **A bookmark that isn't found** (the song was unliked): normal run, read to the scan cap
 and say the bookmark was lost; keep going, say so and offer a normal run instead. Either
@@ -108,14 +122,15 @@ way the membership check still keeps sorted songs off the board; only songs left
 unplaced before can come back. The saved line keeps each bookmark's song name too, so
 the message can say which one.
 
-**Backlog**: when the read stops at the scan cap, say "at least N more likes aren't in a
-playlist; say **keep going** for the next 50", never an exact total you didn't read.
+**Backlog**: when `bookmarks.backlog` is true, say "older likes still aren't in a
+playlist; say **keep going** for the next 50", with a number only when it was counted
+(`more_new`, or "at least N" for likes read but not shown), never a guessed total.
 
 ## library.json
 
 The agent writes this; `score.py` turns it into plan.json. Playlist tracks are compact
-lines, `"<track id> <artist id>,<artist id> <bpm>"`, so a 500-song playlist is a few
-kilobytes. Bare 22-character ids or full URIs both work.
+lines, `"<track id> <artist id>,<artist id> <bpm>"`, so a 180-track playlist is a few
+kilobytes. Bare 22-character ids or full URIs both work, in both scripts.
 
 ```json
 {"date": "2026-12-20",
@@ -126,14 +141,20 @@ kilobytes. Bare 22-character ids or full URIs both work.
                 "tracks": ["3FvZPV0WN1fjWxlkm754SD 7i1Ak0eazvEl1VMtUQytdH 124", "…"]}],
  "excluded":  [{"uri": "spotify:playlist:…", "name": "Road trip May 25",
                 "tracks": ["0xwkZlqjlnG8nfv8JK4xFI", "…"]}],
+ "mirrors":   [{"uri": "spotify:playlist:…", "name": "Liked Songs Backup"}],
+ "mode": "normal",
+ "saved": {"newest": "spotify:track:…", "oldest": "spotify:track:…", "gaps": [], "end": false},
+ "reached": true,
  "liked": [{"uri": "spotify:track:…", "name": "For the Music", "album": "For the Music",
             "bpm": 130, "explicit": false,
             "artists": [{"name": "Bart Skils", "uri": "spotify:artist:…"}]}]}
 ```
 
 `liked` is newest first and holds every like read, sorted or not: the script filters,
-counts `already_sorted`, applies the window, builds the links and records the
-bookmarks. Saved settings go in `settings`; anything left out uses the defaults.
+counts `already_sorted`, applies the window, builds the links and works out the next
+bookmarks. Saved settings go in `settings`, saved bookmarks in `saved` (empty on a
+first run); anything left out uses the defaults. A like needs at least one artist with
+a name and URI.
 
 ## Judgment
 
@@ -185,30 +206,46 @@ prompt (`sort-liked-songs: apply plan 2026-12-20-50-c9a3e4, moves 1a 2a 2b 4a �
 "apply" for the pre-ticked set, or edits in words ("apply, but not 7", "put 12 in Run
 Club 170 instead").
 
-- **The plan id must match a board shown in this chat.** If it doesn't, say so and ask;
-  never guess. If the sandbox lost plan.json, rebuild it from the board's data block
-  (the artifact you wrote), or say you can't and offer to re-run.
+- **The plan id must match a board shown in this chat.** `validate_plan.py` stamps the id
+  from the final picks, so a re-scored or re-judged board always has a new one. If it
+  doesn't match, say so and ask; never guess. If the sandbox lost plan.json, rebuild it
+  from the board's data block (the artifact you wrote), or say you can't and offer to
+  re-run.
+- **Both sides of a close call** (`4a` and `4b` where one has `rank: "alt"`): ask which
+  one; never add both.
 - **Edits in words** are checked like the board's moves: the song must be on the board,
   the playlist must be in `plan.playlists` (by name; ask when two names match or none
   does). A user's own choice is `basis: "user"`. Say the final list of moves in one line
   before adding.
 
-1. Group the approved moves by playlist.
-2. **Re-read each touched playlist in full** and drop any song it already holds. Report
-   those as "already there".
+1. Group the approved moves by playlist. Keep the current settings line in the chat as
+   it is now (undo puts it back).
+2. **Re-read each touched playlist in full**, note its length, and drop any song it
+   already holds. Report those as "already there".
 3. `add_playlist_items` in batches of up to 100, appending (no `position`).
-4. Re-read each touched playlist's last page and confirm every song is there. Report
-   anything missing as failed; retry at most once.
+4. Confirm: read the playlist again **from the page that held its old length through to
+   the end** (the added songs can cross a page boundary), and check every song is there.
+   Before retrying a song that looks missing, re-read the whole playlist; retry at most
+   once, and never add a song that's already there.
 5. Report, per playlist, with its link: added, already there, failed. Keep the exact list
-   of added `(playlist, song)` pairs in the chat for undo.
+   of added `(playlist, song)` pairs in the chat for undo, under the plan id.
 6. Save the bookmarks (see [Saved state](#saved-state)).
+
+**If the first add is refused** with "requires additional permissions" (the connector
+was granted read access only): nothing changed. Say so, ask the user to reconnect
+Spotify at claude.ai → Settings → Connectors allowing playlist changes, then say when
+it's done. Try once more after that (on one run the new permission worked in the same
+chat); if it's still refused, ask them to start a new chat. Save no bookmarks until an
+add succeeds, and don't offer any other way to write.
 
 Never call `remove_from_library`, `update_playlist_details`, `reorder_playlist_items`,
 `save_to_library` or playback tools.
 
 ## Undo
 
-"undo" works in the same chat as the apply, from the list of added pairs kept there.
+"undo" works in the same chat as the apply, from the list of added pairs kept there. It
+undoes the **most recent** apply; "undo plan <id>" or "undo all" reaches further, after
+saying which plans that covers.
 
 1. Re-read each playlist on the list.
 2. Remove with `remove_playlist_items` only songs this skill added in this chat. That
@@ -216,6 +253,8 @@ Never call `remove_from_library`, `update_playlist_details`, `reorder_playlist_i
    a song that was already there. If a song now appears more than once (the user added it
    by hand since), say so and ask before removing.
 3. Report what was removed. Liked Songs and other playlists are never touched.
+4. Put back the settings line kept from before that apply, so the undone songs come up
+   as new again next time.
 
 In a later chat there's no list to undo from: say so, and point the user to the playlist
 links in the earlier report.
@@ -227,19 +266,20 @@ One line, replaced after each apply or skip:
 ```
 sort-liked-songs settings: targets=spotify:playlist:S0f1LTuxMOXmuiTWTLX0P6 (Sunday Slow Burn),
 spotify:playlist:MJ3owNJhHS17yiTHLtFKsi (Desert House); exclude=spotify:playlist:VXJ39GFxuJpQbKQM4ih8Zc (Run Club 170);
-window=50; newest=spotify:track:E5AlNPorWJnJ1qxmrQSpXn (Tuk Tuk); oldest=spotify:track:YpEVzdVd4Jc5j9Y7fBgmsE (The Box)
+mirrors=; window=50; sure=0.60; maybe=0.35; second=0.72; second_on=yes; close=0.10;
+newest=spotify:track:E5AlNPorWJnJ1qxmrQSpXn (Tuk Tuk); oldest=spotify:track:YpEVzdVd4Jc5j9Y7fBgmsE (The Box);
+gaps=; end=no; backlog=yes
 ```
 
 Full URIs; names in brackets only so the line reads and a lost bookmark can be named.
+A gap is written `from>to` (two track URIs), several separated by commas. Keys left out
+use the defaults.
 
 **When the bookmarks move**: only after the user applies a board or says to skip it
 ("skip these", "none of them"). A board that was shown and never answered moves nothing,
-so its songs show up again next run. From the plan's `bookmarks`:
-
-- normal run: `newest` = plan's newest. `oldest` = plan's oldest when none is saved yet,
-  or when this board stopped before reaching the old `newest` (`more_new` > 0);
-  otherwise it stays.
-- keep going: `oldest` = plan's oldest; `newest` stays.
+so its songs show up again next run. Then copy the plan's `bookmarks` into the line as
+they are (`newest`, `oldest`, `gaps`, `end`, `backlog`): `score.py` already applied the
+rules for normal runs, keep going, gaps and the end of the library.
 
 **Where it's kept**:
 
@@ -254,7 +294,15 @@ is dropped with a one-line note.
 ## Without code execution
 
 If the scripts can't run, say once that turning on code execution makes runs faster and
-more reliable, then go on: the same reads, a board of at most **20** songs, artist
-overlap scored by hand (a target that holds the song's main artist; two or more songs
-there is "sure"), judgment under the same caps, the moves listed in chat as
-`1a Song → Playlist (72%, your sorting)`, and the same approval before any write.
+more reliable, then go on with the same reads and rules, kept small:
+
+- At most **20** new songs, listed in chat as `1a Song → Playlist (72%, your sorting)`,
+  under an id `<date>-<count>-hand`. "apply" means that list in this chat.
+- Artist overlap by hand, as the script does it: a target holding the song's **main
+  artist** is "sure" (pre-ticked) when that artist is in no other target, or has two or
+  more songs there; anything thinner is listed unticked. Judgment under the same caps.
+- Bookmarks after an apply or skip: `newest` = the first like read; `oldest` = the 20th
+  listed song when more new ones remain, else the last like read; on keep going only
+  `oldest` moves. Leave `gaps` as they were, and set `backlog=yes` unless the read
+  reached the end of Liked Songs.
+- The same approval before any write.

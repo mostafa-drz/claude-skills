@@ -74,15 +74,17 @@ Following [`connector.md`](./references/connector.md#reading), `page_size` 60 al
 
 1. **Liked Songs page 1.** If its newest song is the saved `newest` bookmark, nothing is
    new: say so in one line (mention **keep going** if older likes remain) and stop.
-2. Every target and excluded playlist, in full up to 600 tracks (the evidence and the
-   duplicate check).
+2. Every target and excluded playlist, up to 3 pages (180 tracks) each: the evidence
+   and the membership check. Never read mirrors (copies of Liked Songs).
 3. The rest of Liked Songs, newest first, to the `newest` bookmark or the scan cap. For
-   **keep going**, page past the `oldest` bookmark first and read on from there. Short
-   pages are normal: licensing hides some tracks; count them as `hidden`.
+   **keep going**, skip step 1 and page to where the saved line says to resume (a gap
+   first, else past `oldest`). Short pages are normal: licensing hides some tracks;
+   count them as `hidden`. Keep a run near 1,000 tracks read in all.
 
 Write `library.json` in the [compact shape](./references/connector.md#libraryjson):
-playlist tracks as one-line strings, every like read as an object. Never invent a URI;
-copy only ones the connector returned.
+playlist tracks as one-line strings, every like read as an object, plus `mode`, the
+`saved` bookmarks and `reached` (did the read get to its stop point before the cap).
+Never invent a URI; copy only ones the connector returned.
 
 ### 3. Score, then judge
 
@@ -105,6 +107,7 @@ copy only ones the connector returned.
 ### 4. Validate, render, wait
 
 1. `python3 scripts/validate_plan.py plan.json library.json`. Fix every ERROR and re-run.
+   On success it stamps the final plan id; use that id from here on.
 2. **With artifacts**: one HTML artifact, the contents of
    [`assets/board-template.html`](./assets/board-template.html) with its
    `<script id="plan-data">` contents replaced by the output of
@@ -123,14 +126,17 @@ must match a board shown in this chat; word edits must name songs on the board a
 playlists in the plan. Rules in [`connector.md`](./references/connector.md#apply):
 
 - **Re-read each touched playlist**, skip any song it already holds, then add in
-  batches of up to 100 with `add_playlist_items`.
-- Re-read again and confirm the songs are there. Report per playlist with its link:
-  added, already there, failed.
-- Keep the list of what you added in the chat. **"undo"**, in this chat, removes exactly
-  those songs from exactly those playlists, after a re-read
+  batches of up to 100 with `add_playlist_items`. Both sides of a close call: ask first.
+- Re-read from the page that held the old length to the end and confirm the songs are
+  there; re-read in full before any retry. Report per playlist with its link: added,
+  already there, failed. A "requires additional permissions" refusal means the
+  connector is read-only: say so and how to reconnect, and stop.
+- Keep the list of what you added, and the settings line from before, in the chat.
+  **"undo"**, in this chat, removes exactly the last apply's songs from exactly those
+  playlists after a re-read, and puts the old settings line back
   ([undo](./references/connector.md#undo)).
-- **Then** save the settings line with the bookmarks
-  ([when they move](./references/connector.md#saved-state)), so this board's unplaced
+- **Then** save the settings line with the plan's `bookmarks` copied as they are
+  ([saved state](./references/connector.md#saved-state)), so this board's unplaced
   songs don't come back as new. "skip these" saves them too, adding nothing.
 
 No code execution? Follow [the fallback](./references/connector.md#without-code-execution):
@@ -154,12 +160,13 @@ same reads and rules, at most 20 songs, scored by hand.
 ## Conventions
 
 **`help`**: one sentence on what this does, whether the Spotify connector is connected,
-the current settings, and the things to say: "sort my likes", "keep going", "skip these", "skip
-<playlist>", "apply", "undo", "make playlist idea 1", `config`, `reset`.
+the current settings, and the things to say: "sort my likes", "keep going", "apply",
+"skip these", "undo", "make playlist idea 1", `config`, `reset`.
 
 **`config`**: change settings in one round, showing current values: target and
-excluded playlists, window size, thresholds, second playlist on or off. Save them as
-one "sort-liked-songs settings:" line, replacing the old one: in memory on claude.ai
+excluded playlists, window size, thresholds (`sure`, `maybe`, `second`, `close`), second
+playlist on or off. Save them as one "sort-liked-songs settings:" line in the
+[saved-state format](./references/connector.md#saved-state), replacing the old one: in memory on claude.ai
 and Desktop, in `~/.claude/skills/sort-liked-songs/preferences.md` in Claude Code.
 
 **`reset`**: says what will be forgotten, then removes the "sort-liked-songs settings:"
@@ -175,7 +182,8 @@ board, two lines to close.
 Defaults. Saved settings live in memory as one line, "sort-liked-songs settings: …".
 **What you say in the chat beats saved settings, which beat these defaults.**
 
-- window: up to 50 new songs per run; scan cap 300 likes per read
+- window: up to 50 new songs per run; scan cap 300 likes per read; playlists read up to
+  180 tracks each
 - sure (pre-ticked): 0.60 · maybe (shown, unticked): 0.35
 - second playlist: on, only at 0.72 or more ("clearly fits both")
 - close call (left unticked): top two playlists within 0.10

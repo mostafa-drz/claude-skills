@@ -6,6 +6,9 @@ Usage:  python3 scripts/validate_plan.py plan.json [library.json]
 With library.json, it also checks that every song and playlist came from what was read,
 so no URI on the board can be made up.
 
+On success it stamps the plan id from the final picks (score.py's plan_id), so adding or
+changing a judgment pick gives the board a new id and old ticks or prompts can't match it.
+
 Standard library only. Exits 1 on any error, 0 otherwise; warnings never fail the run.
 Every message names the field and the fix, so the agent can correct the data and re-run.
 
@@ -17,6 +20,9 @@ import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from score import Bad, plan_id, uri as norm  # noqa: E402  one id and URI rule for both scripts
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TRACK_RE = re.compile(r"^spotify:track:[A-Za-z0-9]{22}$")
@@ -40,10 +46,11 @@ def library_uris(path):
     """Track and playlist URIs that library.json read, or None if it can't be used."""
     try:
         lib = json.loads(Path(path).read_text(encoding="utf-8"))
-        liked = {t["uri"] for t in lib.get("liked", []) if isinstance(t, dict) and "uri" in t}
-        pls = {p["uri"] for p in lib.get("playlists", []) if isinstance(p, dict) and "uri" in p}
-        return liked, pls, lib.get("liked_uri")
-    except (OSError, ValueError, AttributeError, TypeError) as exc:
+        liked = {norm("track", t["uri"]) for t in lib.get("liked", []) if isinstance(t, dict) and t.get("uri")}
+        pls = {norm("playlist", p["uri"]) for p in lib.get("playlists", []) if isinstance(p, dict) and p.get("uri")}
+        lu = norm("playlist", lib["liked_uri"]) if lib.get("liked_uri") else None
+        return liked, pls, lu
+    except (OSError, ValueError, AttributeError, TypeError, KeyError, Bad) as exc:
         print(f"ERROR: cannot read {path}: {exc}")
         return None
 
@@ -169,7 +176,9 @@ def main(path, library=None):
                 errors.append(f"{pw}: a close call is never pre-ticked; the user picks between the two")
             if k == 1 and rank != "alt" and num(settings.get("second")) and conf < settings["second"] and basis != "user":
                 errors.append(f"{pw}: a second playlist needs {settings['second']} or more; it must clearly fit both. A close call between two playlists has rank 'alt' and is unticked")
-            if k == 1 and num(picks[0].get("confidence")) and conf > picks[0]["confidence"]:
+            if k == 0 and checked and len(picks) > 1 and isinstance(picks[1], dict) and picks[1].get("rank") == "alt":
+                errors.append(f"{pw}: half of a close call; neither side is pre-ticked")
+            if k == 1 and isinstance(picks[0], dict) and num(picks[0].get("confidence")) and conf > picks[0]["confidence"]:
                 errors.append(f"{where}.picks: order best first")
         others = s.get("others", []) or []
         if not isinstance(others, list):
@@ -212,7 +221,11 @@ def main(path, library=None):
         print(f"{len(errors)} error(s). Fix plan.json and run again.")
         return 1
     placed = sum(1 for s in songs if s.get("picks"))
-    print(f"OK: {len(songs)} songs, {placed} with a pick, {len(names)} playlists.")
+    stamped = plan_id(doc)
+    if doc.get("id") != stamped:
+        doc["id"] = stamped
+        Path(path).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"OK: {len(songs)} songs, {placed} with a pick, {len(names)} playlists. Plan id {stamped}.")
     return 0
 
 

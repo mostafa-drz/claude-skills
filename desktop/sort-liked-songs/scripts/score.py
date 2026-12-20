@@ -17,8 +17,19 @@ fine everywhere a URI is asked for:
    "playlists": [{"uri", "name",
                   "tracks": ["<track id> <artist id>,<artist id> <bpm>", …]}],   # targets
    "excluded":  [{"uri", "name", "tracks": ["<track id>", …]}],                # membership only
+   "mirrors":   [{"uri", "name"}],                      # copies of Liked Songs: ignored
    "liked":     [{"uri", "name", "album"?, "bpm"?, "explicit"?,
-                  "artists": [{"name", "uri"}]}]}       # newest first, every like read
+                  "artists": [{"name", "uri"}]}],       # newest first, every like read
+   "mode": "normal" | "keep_going",                     # default normal
+   "saved": {"newest", "oldest", "gaps": [{"from", "to"}], "end"},   # last saved bookmarks
+   "reached": true}                                      # the read got to its stop point
+
+Where the read starts and stops: a normal run starts at the top and stops at
+saved.newest (or the end of Liked Songs on a first run); keep going starts after
+saved.gaps[0].from and stops at its "to" when there is a gap, else starts after
+saved.oldest and stops at the end. "reached" is false when the scan cap stopped it first.
+The plan's "bookmarks" is the whole state to save after the user applies or skips the
+board, so the agent never works out bookmark rules by hand.
 
 The script does the bookkeeping the agent shouldn't do by hand: it drops likes already in
 any target or excluded playlist (counted as already_sorted), keeps the newest `window`
@@ -78,7 +89,8 @@ def parse_track(t, where):
                 bpm = None
         return {"uri": uri("track", parts[0]), "artists": artists, "bpm": bpm}
     if isinstance(t, dict):
-        arts = [a if isinstance(a, str) else (a or {}).get("uri") for a in t.get("artists", [])]
+        arts = [a if isinstance(a, str) else (a or {}).get("uri") for a in (t.get("artists") or [])
+                if isinstance(a, (str, dict)) or a is None]
         bpm = t.get("bpm")
         return {"uri": uri("track", t.get("uri")), "artists": [uri("artist", a) for a in arts if a],
                 "bpm": float(bpm) if isinstance(bpm, (int, float)) and not isinstance(bpm, bool) else None}
@@ -141,8 +153,6 @@ def load(library):
                 raise Bad(f"{key}[{i}].tracks: a list")
             out.append({"uri": pu, "name": str(p["name"]).strip(),
                         "tracks": [parse_track(t, f"{key}[{i}].tracks[{j}]") for j, t in enumerate(tracks)]})
-    if not playlists:
-        raise Bad("playlists: at least one target playlist")
     liked = library.get("liked")
     if not isinstance(liked, list):
         raise Bad("'liked' must be a list, newest first")
@@ -151,30 +161,113 @@ def load(library):
         if not isinstance(s, dict) or not str(s.get("name", "")).strip():
             raise Bad(f"liked[{i}]: needs uri, name and artists")
         arts = s.get("artists")
-        if not isinstance(arts, list):
-            raise Bad(f"liked[{i}].artists: a list of {{name, uri}}")
+        if not isinstance(arts, list) or not any(isinstance(a, dict) and a.get("uri") and
+                                                 str(a.get("name", "")).strip() for a in arts):
+            raise Bad(f"liked[{i}].artists: a list of {{name, uri}} with at least one named artist")
         bpm = s.get("bpm")
         songs.append({"uri": uri("track", s.get("uri")), "name": str(s["name"]).strip(),
                       "album": str(s.get("album") or ""), "explicit": bool(s.get("explicit")),
                       "bpm": float(bpm) if isinstance(bpm, (int, float)) and not isinstance(bpm, bool) and bpm > 0 else None,
-                      "artists": [{"name": str(a.get("name", "")), "uri": uri("artist", a.get("uri"))}
-                                  for a in arts if isinstance(a, dict) and a.get("uri")]})
-    return settings, liked_uri, playlists, excluded, songs
+                      "artists": [{"name": str(a.get("name", "")).strip(), "uri": uri("artist", a.get("uri"))}
+                                  for a in arts if isinstance(a, dict) and a.get("uri") and str(a.get("name", "")).strip()]})
+    mirrors = []
+    for i, m in enumerate(library.get("mirrors") or []):
+        if not isinstance(m, dict):
+            raise Bad(f"mirrors[{i}]: {{uri, name}}")
+        mirrors.append({"uri": uri("playlist", m.get("uri")), "name": str(m.get("name") or "").strip()})
+    mirror_uris = {m["uri"] for m in mirrors}
+    playlists = [p for p in playlists if p["uri"] not in mirror_uris]
+    excluded = [p for p in excluded if p["uri"] not in mirror_uris]
+    if not playlists:
+        raise Bad("playlists: at least one target playlist that isn't a copy of Liked Songs")
+    return settings, liked_uri, playlists, excluded, songs, mirrors
+
+
+def track_or_none(v, where):
+    return uri("track", v) if v else None
+
+
+def load_saved(library):
+    """The bookmarks saved after the last applied or skipped board."""
+    mode = library.get("mode", "normal")
+    if mode not in ("normal", "keep_going"):
+        raise Bad("mode: normal or keep_going")
+    raw = library.get("saved") or {}
+    if not isinstance(raw, dict):
+        raise Bad("saved: an object of bookmarks")
+    gaps = []
+    for i, g in enumerate(raw.get("gaps") or []):
+        if not isinstance(g, dict) or not g.get("from") or not g.get("to"):
+            raise Bad(f"saved.gaps[{i}]: {{from, to}}")
+        gaps.append({"from": uri("track", g["from"]), "to": uri("track", g["to"])})
+    saved = {"newest": track_or_none(raw.get("newest"), "saved.newest"),
+             "oldest": track_or_none(raw.get("oldest"), "saved.oldest"),
+             "gaps": gaps, "end": bool(raw.get("end"))}
+    if mode == "keep_going" and not (saved["oldest"] or gaps):
+        raise Bad("mode keep_going needs saved.oldest or a saved gap; run a normal sort first")
+    return mode, saved, bool(library.get("reached"))
+
+
+def next_bookmarks(mode, saved, reached, liked, window, more):
+    """The bookmarks to save once this board is applied or skipped.
+
+    Everything from the top of Liked Songs down to `oldest` has been on a board, except
+    the `gaps`: stretches a normal run had to leave because it hit the scan cap or the
+    window filled before reaching the last bookmark. keep going fills the newest gap
+    first, then goes deeper. `end` means the bottom of Liked Songs has been reached."""
+    covered = window[-1]["uri"] if more and window else (liked[-1]["uri"] if liked else None)
+    done = reached and not more                    # this read covered everything to its stop
+    nxt = {"newest": saved["newest"], "oldest": saved["oldest"],
+           "gaps": [dict(g) for g in saved["gaps"]], "end": saved["end"]}
+    if mode == "normal":
+        if liked:
+            nxt["newest"] = liked[0]["uri"]
+        if saved["newest"] is None:                # first run
+            nxt["oldest"] = covered
+            nxt["end"] = done
+        elif not done and covered:
+            nxt["gaps"] = ([{"from": covered, "to": saved["newest"]}] + nxt["gaps"])[:3]
+    elif nxt["gaps"]:
+        if done:
+            nxt["gaps"].pop(0)
+        elif covered:
+            nxt["gaps"][0]["from"] = covered
+    else:
+        if covered:
+            nxt["oldest"] = covered
+        nxt["end"] = done
+    nxt["backlog"] = bool(nxt["gaps"]) or not nxt["end"] or bool(more)
+    return nxt
+
+
+def plan_id(plan):
+    """Names this exact board: its date, its songs, and every pick on it with its tick.
+    Re-scoring with other settings, or adding a judgment pick, gives a new id, so a
+    board's saved ticks and its apply prompt can never be matched to a different board."""
+    parts = [str(plan.get("settings"))]
+    for s in plan.get("songs", []):
+        parts.append(s.get("uri", ""))
+        for p in s.get("picks") or []:
+            if isinstance(p, dict):
+                parts.append(f"{p.get('playlist')}/{p.get('rank')}/{p.get('checked')}/{p.get('basis')}")
+    parts += [p.get("uri", "") for p in plan.get("playlists", []) if isinstance(p, dict)]
+    digest = hashlib.sha1("|".join(parts).encode()).hexdigest()[:6]
+    return f"{plan.get('date', '')}-{len(plan.get('songs', []))}-{digest}"
 
 
 def score(library):
-    settings, liked_uri, playlists, excluded, liked = load(library)
+    settings, liked_uri, playlists, excluded, liked, mirrors = load(library)
+    mode, saved, reached = load_saved(library)
     # A playlist that holds most of the likes read is a copy of Liked Songs (an old export,
     # a "Liked Songs Collection"), not a place the user sorted into. Counting it would make
     # every like look sorted, so it is set aside and named on the board.
     liked_set = {s["uri"] for s in liked}
-    mirrors = []
     if len(liked_set) >= 20:
         for group in (playlists, excluded):
             for p in list(group):
                 share = len(liked_set & {t["uri"] for t in p["tracks"]}) / len(liked_set)
                 if share >= MIRROR:
-                    mirrors.append({"uri": p["uri"], "name": p["name"], "share": round(share, 2)})
+                    mirrors.append({"uri": p["uri"], "name": p["name"], "share": round(share, 2), "found": True})
                     group.remove(p)
     placed = {t["uri"] for p in playlists + excluded for t in p["tracks"]}
     seen, fresh = set(), []
@@ -212,10 +305,11 @@ def score(library):
             base = strength * (0.55 + 0.45 * specific)
             # One shared song through a featured artist is thin: shown, not pre-ticked.
             thin = total == 1 and hits[0][0]["uri"] != artists[0]["uri"]
-            if thin:
-                base = min(base, settings["sure"] - 0.02)
             nudge, bpm_reason = bpm_fit(song["bpm"], profiles[i])
-            conf = round(max(0.0, min(0.97, base + nudge)), 2)
+            conf = max(0.0, min(0.97, base + nudge))
+            if thin:                                   # after the nudge: tempo can't lift it
+                conf = min(conf, settings["sure"] - 0.02)
+            conf = round(conf, 2)
             reasons = [
                 f"{a['name']} is already here ({n} {'song' if n == 1 else 'songs'})"
                 + ("" if spread[a["uri"]] == n else f", {spread[a['uri']] - n} elsewhere")
@@ -253,29 +347,34 @@ def score(library):
                        for c in candidates if c["playlist"] not in chosen][:2],
         })
 
-    date = str(library.get("date", ""))
-    digest = hashlib.sha1("|".join([s["uri"] for s in songs] + [p["uri"] for p in playlists]).encode()).hexdigest()[:6]
     more = len(fresh) - len(window)
-    return {
-        "id": f"{date}-{len(songs)}-{digest}",
-        "date": date,
+    plan = {
+        "id": "",
+        "date": str(library.get("date", "")),
         "settings": settings,
         "liked_uri": liked_uri,
+        "mode": mode,
         "playlists": [{"uri": p["uri"], "name": p["name"], "url": link(p["uri"]), "size": len(p["tracks"])}
                       for p in playlists],
         "songs": songs,
         "scanned": len(liked),
         "already_sorted": already,
-        "hidden": int(library.get("hidden") or 0),
+        "hidden": hidden_count(library.get("hidden")),
         "more_new": more,
-        # Saved only after the user applies or skips this board. "oldest" is the last like
-        # this board covers: the last song on it when the window cut the list, else the
-        # last like read, so "keep going" resumes exactly where this board stopped.
-        "bookmarks": {"newest": liked[0]["uri"] if liked else None,
-                      "oldest": (window[-1]["uri"] if more and window else (liked[-1]["uri"] if liked else None))},
+        # Saved only after the user applies or skips this board.
+        "bookmarks": next_bookmarks(mode, saved, reached, liked, window, more),
         "mirrors": mirrors,
         "suggestions": [],
     }
+    plan["id"] = plan_id(plan)
+    return plan
+
+
+def hidden_count(v):
+    try:
+        return max(0, int(v or 0))
+    except (TypeError, ValueError):
+        raise Bad("hidden: a whole number")
 
 
 def main(src, dst):
@@ -286,7 +385,7 @@ def main(src, dst):
         return 1
     try:
         plan = score(library)
-    except (Bad, KeyError) as exc:
+    except (Bad, KeyError, TypeError, ValueError, AttributeError) as exc:
         print(f"ERROR: library.json: {exc}. Fix it and run again.")
         return 1
     Path(dst).write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -295,7 +394,7 @@ def main(src, dst):
     print(f"Wrote {dst}: plan {plan['id']}. {plan['scanned']} likes read, {plan['already_sorted']} already in a "
           f"playlist, {len(plan['songs'])} new on this board ({plan['more_new']} more new after it). "
           f"{placed} have an artist pick ({sure} pre-ticked); judge the other {len(plan['songs']) - placed}.")
-    for m in plan["mirrors"]:
+    for m in (m for m in plan["mirrors"] if m.get("found")):
         print(f"NOTE: {m['name']} holds {round(m['share'] * 100)}% of the likes read, so it was treated as a copy of "
               "Liked Songs and ignored. Tell the user in one line.")
     if not plan["playlists"]:

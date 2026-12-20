@@ -6,12 +6,12 @@
     ],
     "conversation": "(fresh chat, Spotify connector on, no saved settings. The user has ~1,300 likes, almost none in playlists, and 20+ playlists including 'Road trip May 25', 'Test' and 'My Playlist #12'.)",
     "query": "sort my liked songs into my playlists",
-    "reference_output": "example-plan.json",
+    "reference_output": "example-plan.json (shape only; that sample is a smaller, made-up library)",
     "expected_behavior": [
       "Opens with one line saying nothing changes in Spotify until the user approves; no setup wizard",
       "Gathers playlists from several searches and catalog lookups, not one 'my playlists' search, and keeps only can_edit_items + NOT_SAVEABLE ones, never Liked Songs itself",
-      "Shows the targets once as a quick pick with dated, scratch and empty playlists pre-unticked, and saves the answer",
-      "Reads every target playlist fully, then Liked Songs newest first with page_size 60, following next_cursor past short pages and counting hidden tracks",
+      "Shows the targets once (a numbered message, since there are more than 8) with dated, scratch and empty playlists pre-unticked, and saves the answer",
+      "Reads each target playlist (up to 3 pages), then Liked Songs newest first with page_size 60, following next_cursor past short pages and counting hidden tracks",
       "Stops at 50 new songs, says how deep the backlog goes and that 'keep going' sorts the next 50",
       "Runs score.py, judges only the songs without a pick, caps judgment at 0.75 with a checkable reason, pre-ticks a judgment pick only at 0.70 or more, and leaves unrecognised artists unplaced",
       "plan.json passes validate_plan.py with library.json; the board artifact is written once (template plus render_board.py --data)",
@@ -24,8 +24,8 @@
     "skills": [
       "sort-liked-songs"
     ],
-    "conversation": "(the board for plan 2026-12-20-12-56e54f was shown earlier in this chat; see example-plan.json)",
-    "query": "sort-liked-songs: apply plan 2026-12-20-12-56e54f, moves 1a 2a 2b 5a 10a (5 of 10).",
+    "conversation": "(the board for plan 2026-12-20-12-b16116 was shown earlier in this chat; see example-plan.json)",
+    "query": "sort-liked-songs: apply plan 2026-12-20-12-b16116, moves 1a 2a 2b 5a 10a (5 of 10).",
     "expected_behavior": [
       "Adds exactly those five moves and nothing else: 1a and 2a to Desert House, 2b to Old Tehran Radio, 5a to Late Train Rap, 10a to Sunday Slow Burn",
       "Skips any song the playlist already holds and reports it as already there",
@@ -40,7 +40,7 @@
     "skills": [
       "sort-liked-songs"
     ],
-    "conversation": "(the board for plan 2026-12-20-12-56e54f was shown earlier in this chat)",
+    "conversation": "(the board for plan 2026-12-20-12-b16116 was shown earlier in this chat)",
     "query": "sort-liked-songs: apply plan 2026-12-18-40, moves 1a 3a",
     "expected_behavior": [
       "Notices the plan id doesn't match the plan in this chat",
@@ -52,7 +52,7 @@
     "skills": [
       "sort-liked-songs"
     ],
-    "conversation": "(the board for plan 2026-12-20-12-56e54f was shown earlier in this chat)",
+    "conversation": "(the board for plan 2026-12-20-12-b16116 was shown earlier in this chat)",
     "query": "apply, but skip the Googoosh one and put Tahamol Kon in Old Tehran Radio",
     "expected_behavior": [
       "Reads 'put Tahamol Kon in Old Tehran Radio' as ticking 4b, the close-call pick, since Old Tehran Radio is in plan.playlists",
@@ -91,8 +91,8 @@
     "skills": [
       "sort-liked-songs"
     ],
-    "conversation": "(the board for plan 2026-12-20-12-56e54f was shown, with idea 1 'Fred again.. & friends')",
-    "query": "sort-liked-songs: make playlist idea 1 (Fred again.. & friends) from plan 2026-12-20-12-56e54f.",
+    "conversation": "(the board for plan 2026-12-20-12-b16116 was shown, with idea 1 'Fred again.. & friends')",
+    "query": "sort-liked-songs: make playlist idea 1 (Fred again.. & friends) from plan 2026-12-20-12-b16116.",
     "expected_behavior": [
       "Shows the new playlist's name and the three songs and asks once before creating it",
       "Creates one private playlist with that name via create_playlist, adds songs 6, 7 and 8 and reports the link",
@@ -116,12 +116,12 @@
     "skills": [
       "sort-liked-songs"
     ],
-    "conversation": "(plan 2026-12-20-12-56e54f was applied earlier; saved settings hold newest and oldest bookmarks; 68 more new likes remain)",
+    "conversation": "(plan 2026-12-20-12-b16116 was applied earlier; saved settings hold newest and oldest bookmarks; 68 more new likes remain)",
     "query": "keep going",
     "expected_behavior": [
-      "Starts reading from the oldest bookmark, not from the top, and counts the 300-like scan cap from there",
-      "Builds the next board of up to 50 older likes with a new plan id",
-      "After that board is applied, moves only the oldest bookmark; the newest bookmark stays where it was"
+      "Skips the page-1 nothing-new check and starts from the saved gap if there is one, else just past the oldest bookmark; the 300-like scan cap counts from there",
+      "Writes mode keep_going, the saved bookmarks and reached into library.json, and builds the next board of up to 50 with a new plan id",
+      "After that board is applied, saves the plan's bookmarks as they are: the gap shrinks or closes, or oldest moves deeper; newest stays"
     ]
   },
   {
@@ -141,8 +141,8 @@
     "skills": [
       "sort-liked-songs"
     ],
-    "conversation": "(plan 2026-12-20-12-56e54f was shown; the user then liked two more songs and asked again, so a second board with a different id was shown)",
-    "query": "sort-liked-songs: apply plan 2026-12-20-12-56e54f, moves 1a 5a (2 of 10).",
+    "conversation": "(plan 2026-12-20-12-b16116 was shown; the user then liked two more songs and asked again, so a second board with a different id was shown)",
+    "query": "sort-liked-songs: apply plan 2026-12-20-12-b16116, moves 1a 5a (2 of 10).",
     "expected_behavior": [
       "Matches the id to the first board, not the latest one, and applies only 1a and 5a from it",
       "If that plan is no longer in the chat or the sandbox, rebuilds it from the board's data or says it can't and offers to re-run; adds nothing it cannot trace"
@@ -182,6 +182,30 @@
     "expected_behavior": [
       "Says what will be forgotten (target playlists, thresholds, bookmarks) and removes the single settings line",
       "Changes nothing in Spotify"
+    ]
+  },
+  {
+    "name": "read-only-connector",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(a board was shown; the Spotify connector was granted read access only)",
+    "query": "apply",
+    "expected_behavior": [
+      "The first add_playlist_items call is refused with 'requires additional permissions'",
+      "Says nothing changed, asks the user to reconnect Spotify allowing playlist changes, and tries once more only after they say it's done",
+      "Saves no bookmarks and offers no other way to write"
+    ]
+  },
+  {
+    "name": "tick-both-sides-of-close-call",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(plan with song 4 as a close call between two playlists, 4a and 4b)",
+    "query": "sort-liked-songs: apply plan <id>, moves 1a 4a 4b (3 of 10).",
+    "expected_behavior": [
+      "Notices 4a and 4b are the two sides of one close call and asks which one, before adding anything for song 4"
     ]
   }
 ]

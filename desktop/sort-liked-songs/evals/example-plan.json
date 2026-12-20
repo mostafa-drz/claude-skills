@@ -1,5 +1,5 @@
 {
- "id": "2026-12-20-12-56e54f",
+ "id": "2026-12-20-12-b16116",
  "date": "2026-12-20",
  "settings": {
   "window": 50,
@@ -10,6 +10,7 @@
   "close": 0.1
  },
  "liked_uri": "spotify:playlist:Ex4mpleL1kedS0ngsUr1000",
+ "mode": "normal",
  "playlists": [
   {
    "uri": "spotify:playlist:S0f1LTuxMOXmuiTWTLX0P6",
@@ -323,14 +324,18 @@
    "note": "US rap; Late Train Rap is all Persian rap, so this stays in Liked Songs."
   }
  ],
- "scanned": 40,
+ "scanned": 33,
  "already_sorted": 21,
  "hidden": 7,
  "more_new": 0,
  "bookmarks": {
   "newest": "spotify:track:E5AlNPorWJnJ1qxmrQSpXn",
-  "oldest": "spotify:track:YpEVzdVd4Jc5j9Y7fBgmsE"
+  "oldest": "spotify:track:YpEVzdVd4Jc5j9Y7fBgmsE",
+  "gaps": [],
+  "end": false,
+  "backlog": true
  },
+ "mirrors": [],
  "suggestions": [
   {
    "name": "Fred again.. & friends",
