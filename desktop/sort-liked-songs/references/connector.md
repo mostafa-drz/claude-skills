@@ -7,22 +7,24 @@ connector's behaviour is inferred rather than documented, it says so.
 Contents: [What the connector gives](#what-the-connector-gives) ·
 [Playlists](#playlists) · [Reading](#reading) · [What's new](#whats-new) ·
 [library.json](#libraryjson) · [Judgment](#judgment) · [New-playlist ideas](#new-playlist-ideas) ·
-[Apply](#apply) · [Undo](#undo) · [Saved state](#saved-state) ·
-[Without code execution](#without-code-execution)
+[Apply](#apply) · [Undo](#undo) · [Saved state](#saved-state)
 
 ---
 
 ## What the connector gives
 
+These are the Spotify connector's tools, written bare below. Claude may show them as
+`Spotify:get_collection_items`, or `mcp__Spotify__get_collection_items` in Claude Code.
+
 | need | tool | notes |
 |---|---|---|
 | find Liked Songs | `search` "my liked songs" | returns a playlist named **Liked Songs** owned by the user. Use that URI; never a look-alike such as "Liked Songs (copy)", and never hardcode one |
 | list the user's playlists | `search`, `query_catalog` | **no single call lists them all**: search stops at 20 with no cursor. See [Playlists](#playlists) |
-| read a playlist or Liked Songs | `get_collection_items` | `page_size` at most **60**; keep the same size when passing `next_cursor` |
+| read a playlist or Liked Songs | `get_collection_items` | `page_size` at most **60**; keep the same size when passing `next_cursor`. Use the items only when `status` is `READY` |
 | track fields | (in the items) | `uri`, `name`, `creators[]` (artist name + uri), `parent` (album), `bpm`, `playback.duration_ms`, `playback.content_ratings` (`EXPLICIT`) |
 | add to a playlist | `add_playlist_items` | up to 100 URIs per call; appends unless `position` is given |
 | remove from a playlist | `remove_playlist_items` | up to 100; removes **every** copy of each track. Undo only |
-| make a playlist | `create_playlist` | only for a [new-playlist idea](#new-playlist-ideas) the user asked for |
+| make a playlist | `create_playlist` | only for a [new-playlist idea](#new-playlist-ideas) the user asked for; never `generate_playlist` |
 
 **Not available anywhere**: the date a song was liked, genres, release year, language,
 popularity, playlist descriptions, audio features. Genre, language and era come from
@@ -35,7 +37,9 @@ most older sorting tools; this skill doesn't need them.
 Gather candidates in rounds until a round finds nothing new (at most three rounds):
 
 1. `search` with `limit: 20`: "my playlists", "playlists I created", "my oldest
-   playlists". Union the results by URI.
+   playlists". Union the results by URI. `search` and `query_catalog` both **require**
+   `language`: the user's locale as a BCP 47 tag ("en-US", "fa-IR"); write the search
+   words in the user's language.
 2. `query_catalog` with `entity_types: ["COLLECTION"]` for each distinctive word in the
    playlist names found so far, plus generic words ("mix", "vibes", "chill", "party",
    "workout", "favourites") and the obvious themes of the newest likes. On one library
@@ -60,7 +64,9 @@ confirms the targets, pre-ticked except:
   name. These are **mirrors**, not excluded: ask once, then list them under `mirrors`
   in library.json and the saved line, and never read them again. `score.py` also sets
   aside any playlist holding 80% or more of 20+ likes read;
-- names that are a person ("For Sam"), unless the user says otherwise.
+- names that are a person ("For Sam"), unless the user says otherwise;
+- playlists Spotify fills and refreshes for the user (AI or Prompted Playlists), when
+  recognisable: a refresh would replace the songs added.
 
 Small but thematic playlists stay ticked: "Old Tehran Radio" with one song is a fine
 target, because its name says what belongs there. Other unticked playlists become
@@ -77,6 +83,9 @@ pre-unticked ones marked. Save the answer in the [saved state](#saved-state).
   response's `explanations` carries `RESULTS_FILTERED_LICENSING` with an `affected_count`;
   add those up as `hidden`, only on pages read in full. On one library, 30 of the first
   180 likes were hidden.
+- **`status`**: use a response's items only when it is `READY`. `GENERATION_IN_PROGRESS`
+  means Spotify is still building that playlist: skip it this run with a one-line note
+  (don't wait on it). `FAILED`: say so and leave it out.
 - **Normal run: Liked Songs page 1 first.** If its newest song is the saved `newest`
   bookmark, nothing is new on top: say so in one line, add "say **keep going** for older
   likes" when the saved line has `backlog=yes`, and stop before reading any playlist.
@@ -169,11 +178,11 @@ playlist, think "yes, obviously"?
 - **Place it** when the playlist's theme plainly covers it: language or scene ("Late Train
   Rap" ← a Tehran rap track), genre and tempo ("Desert House" ← a
   124 BPM Afro-house track), era ("Old Tehran Radio" ← a 1970s recording).
-- **Confidence**: 0.65–0.75 when theme and the playlist's songs both agree; 0.45–0.6
-  when only the name suggests it; below that, don't place it. Capped at 0.75: the
-  user's own sorting is better evidence than a name.
-- **Pre-tick** (`checked: true`) only at **0.70 or more**. Below that it's shown,
-  unticked, for the user to decide. The validator enforces both limits.
+- **Confidence**: toward the cap when theme and the playlist's songs both agree; well
+  below it (0.45–0.6) when only the name suggests it; lower than that, don't place it.
+  The cap, and the line for pre-ticking, are in SKILL.md
+  [Configuration](../SKILL.md#configuration); the validator enforces both. The user's
+  own sorting is better evidence than a name.
 - **Sibling playlists** (two lists with the same theme, such as "Persian Pop" and
   "Persian Love Stories"): judgment can't tell them apart from a name, so pick neither
   unless the songs they hold make the difference plain; otherwise make it a close call,
@@ -182,7 +191,7 @@ playlist, think "yes, obviously"?
   songs already here", "house at 124 BPM; this list is house and Afro-house". Never
   claim a fact you're unsure of (a release year, a genre label for an artist you don't
   know). If you don't recognise the artist, say so and leave it unplaced.
-- **Second playlist**: only when both are a clear fit (0.72 or more), e.g. a Persian
+- **Second playlist**: only when both are a clear fit (at `second` or more), e.g. a Persian
   house remix of a 1970s vocal for both "Desert House" and "Old Tehran Radio".
 - **Lower, never raise**, an artist-based pick that's wrong for the playlist's mood (the
   artist's Christmas single in their workout list), with a reason.
@@ -194,8 +203,9 @@ When several unplaced songs clearly belong together and no target fits them (eig
 melodic-house tracks and no house playlist), add up to **three** `suggestions` to
 plan.json: a name, the song numbers (1-based, as on the board), and why. The board shows
 them under the songs. Nothing is created unless the user asks ("make playlist idea 1"):
-show the name and songs once and ask, then `create_playlist` (private), add the songs,
-and report the link. Keep the new playlist's URI in the chat: undo for an idea means
+show the name and songs once and ask, then `create_playlist` (private), add the songs
+with `add_playlist_items`, and report the link. Never `generate_playlist`: it picks its
+own songs. Keep the new playlist's URI in the chat: undo for an idea means
 removing those songs from it; the empty playlist stays, and the user deletes it in
 Spotify if they want, since this skill never deletes.
 
@@ -227,9 +237,17 @@ Club 170 instead").
    the end** (the added songs can cross a page boundary), and check every song is there.
    Before retrying a song that looks missing, re-read the whole playlist; retry at most
    once, and never add a song that's already there.
-5. Report, per playlist, with its link: added, already there, failed. Keep the exact list
-   of added `(playlist, song)` pairs in the chat for undo, under the plan id.
+5. Report, per playlist, with its link: added, already there, failed. End with one
+   copyable **undo receipt** listing only what was actually added (never the "already
+   there" songs), playlist ids then track ids:
+   `sort-liked-songs: undo plan 2026-12-20-50-c9a3e4: MJ3owNJhHS17yiTHLtFKsi 4m6ZcA8bx4KSVaRDLMVCEq 5qfVF4HMBWMAKn6D9FnW1n; MiA6n5PeGNSadnvQNvSwv5 0cpiYuUIyDrgt1iPXRWbYb`
 6. Save the bookmarks (see [Saved state](#saved-state)).
+
+**"stop"** during an apply: finish the batch in flight, verify it, report, and give the
+receipt for what was added so far. Save no bookmarks for a partial apply.
+
+**Never call `set_playlist_items_speed`**, even though `add_playlist_items` suggests
+it: the speed is saved on the playlist for everyone who plays it.
 
 **If the first add is refused** with "requires additional permissions" (the connector
 was granted read access only): nothing changed. Say so, ask the user to reconnect
@@ -239,25 +257,27 @@ chat); if it's still refused, ask them to start a new chat. Save no bookmarks un
 add succeeds, and don't offer any other way to write.
 
 Never call `remove_from_library`, `update_playlist_details`, `reorder_playlist_items`,
-`save_to_library` or playback tools.
+`set_playlist_items_speed`, `generate_playlist`, `save_to_library` or playback tools.
 
 ## Undo
 
-"undo" works in the same chat as the apply, from the list of added pairs kept there. It
-undoes the **most recent** apply; "undo plan <id>" or "undo all" reaches further, after
-saying which plans that covers.
+"undo" works from an **undo receipt**: in the same chat, the last apply's receipt; in
+any later chat, a receipt the user pastes. "undo plan <id>" or "undo all" reaches
+further in the same chat, after saying which plans that covers.
 
 1. Re-read each playlist on the list.
 2. Remove with `remove_playlist_items` only songs this skill added in this chat. That
    call removes **every** copy of a song, so undo is exact only because apply never added
    a song that was already there. If a song now appears more than once (the user added it
    by hand since), say so and ask before removing.
-3. Report what was removed. Liked Songs and other playlists are never touched.
-4. Put back the settings line kept from before that apply, so the undone songs come up
-   as new again next time.
+3. From a pasted receipt, show what would be removed and ask once first.
+4. Report what was removed. Liked Songs and other playlists are never touched.
+5. In the same chat, put back the settings line kept from before that apply, so the
+   undone songs come up as new again next time. From a pasted receipt there is no old
+   line: say the removed songs stay liked and won't come back on a board by themselves.
 
-In a later chat there's no list to undo from: say so, and point the user to the playlist
-links in the earlier report.
+With no receipt in a later chat: say so, and point the user to the playlist links in the
+earlier report.
 
 ## Saved state
 
@@ -290,19 +310,3 @@ rules for normal runs, keep going, gaps and the end of the library.
 
 A saved target that no longer comes back as editable (deleted, or no longer the user's)
 is dropped with a one-line note.
-
-## Without code execution
-
-If the scripts can't run, say once that turning on code execution makes runs faster and
-more reliable, then go on with the same reads and rules, kept small:
-
-- At most **20** new songs, listed in chat as `1a Song → Playlist (72%, your sorting)`,
-  under an id `<date>-<count>-hand`. "apply" means that list in this chat.
-- Artist overlap by hand, as the script does it: a target holding the song's **main
-  artist** is "sure" (pre-ticked) when that artist is in no other target, or has two or
-  more songs there; anything thinner is listed unticked. Judgment under the same caps.
-- Bookmarks after an apply or skip: `newest` = the first like read; `oldest` = the 20th
-  listed song when more new ones remain, else the last like read; on keep going only
-  `oldest` moves. Leave `gaps` as they were, and set `backlog=yes` unless the read
-  reached the end of Liked Songs.
-- The same approval before any write.

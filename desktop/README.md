@@ -134,9 +134,9 @@ Sorts your Spotify Liked Songs into the playlists you already made. It finds the
 
 **When to use:** Liked Songs has grown into a pile and your playlists stay small.
 
-**Requires:** The Spotify connector. Code execution recommended.
+**Requires:** The Spotify connector, allowed to change playlists, and code execution.
 
-**Configurable:** Target and excluded playlists, songs per board, confidence thresholds, second playlist on or off.
+**Configurable:** Target and excluded playlists, songs per board, second playlist on or off.
 
 [View full skill](sort-liked-songs/SKILL.md)
 

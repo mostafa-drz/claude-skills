@@ -1,4 +1,4 @@
-.PHONY: catalog check dist validate serve deps
+.PHONY: catalog check test dist validate serve deps
 
 # Both scripts parse frontmatter with PyYAML. Using the same parser for generation and
 # validation is deliberate: a regex reader can publish a value the validator read
@@ -18,6 +18,10 @@ check:
 	@python3 scripts/build_catalog.py --check
 	@python3 scripts/sync_guide.py --check
 	@python3 scripts/check_frontmatter.py
+
+# Regression tests for skills that ship scripts (standard library only).
+test:
+	@python3 -m unittest desktop/sort-liked-songs/evals/test_scripts.py
 
 # One claude.ai-uploadable zip per portable skill, in dist/. The release workflow
 # attaches these to each GitHub Release.

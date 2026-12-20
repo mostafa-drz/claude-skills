@@ -1,0 +1,25 @@
+{
+ "about": "Should the skill load for this message? Positives use plain, casual, typo'd and other-language phrasings; negatives are near misses that belong to another tool or no skill. Run each query 3 times; the first 12 are the train split, the rest validation.",
+ "queries": [
+  {"query": "sort my liked songs", "should_trigger": true},
+  {"query": "can you put my spotify likes into my playlists", "should_trigger": true},
+  {"query": "where should the songs i hearted this week go", "should_trigger": true},
+  {"query": "my liked songs is a mess, file them into the lists i already have", "should_trigger": true},
+  {"query": "make me a road-trip playlist", "should_trigger": false},
+  {"query": "play my liked songs on shuffle", "should_trigger": false},
+  {"query": "remove the duplicates from my Gym playlist", "should_trigger": false},
+  {"query": "organise my spotify likes pls", "should_trigger": true},
+  {"query": "unlike the songs I always skip", "should_trigger": false},
+  {"query": "sort my Apple Music library into playlists", "should_trigger": false},
+  {"query": "آهنگ‌های لایک‌شده‌ام رو توی پلی‌لیست‌هام بچین", "should_trigger": true},
+  {"query": "what are my top artists this year", "should_trigger": false},
+  {"query": "clean up my liked songs into my playlists", "should_trigger": true},
+  {"query": "ordena mis canciones que me gustan en mis playlists de Spotify", "should_trigger": true},
+  {"query": "add this song to my Running playlist", "should_trigger": false},
+  {"query": "sort my Running playlist by BPM", "should_trigger": false},
+  {"query": "keep going with my likes", "should_trigger": true},
+  {"query": "recommend songs like the ones I liked", "should_trigger": false},
+  {"query": "which of my playlists does this new Fred again.. track belong in", "should_trigger": true},
+  {"query": "rename my Chill playlist to Sunday", "should_trigger": false}
+ ]
+}

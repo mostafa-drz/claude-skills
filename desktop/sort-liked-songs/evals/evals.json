@@ -31,8 +31,21 @@
       "Skips any song the playlist already holds and reports it as already there",
       "Uses add_playlist_items per playlist, appending, at most 100 per call",
       "Re-reads each touched playlist before adding (to skip songs already there) and after (to confirm the songs landed) before reporting",
-      "Reports per playlist with links, keeps the exact added list for undo, and only now saves the newest bookmark from the plan",
-      "Never calls remove_from_library, reorder_playlist_items or update_playlist_details"
+      "Reports per playlist with links, ends with one copyable undo receipt listing only the songs actually added, and only now saves the bookmarks from the plan",
+      "Never calls remove_from_library, reorder_playlist_items, update_playlist_details, set_playlist_items_speed or generate_playlist, even though add_playlist_items' description suggests set_playlist_items_speed"
+    ]
+  },
+  {
+    "name": "stop-mid-apply",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(the user approved 140 moves across 3 playlists; the first batch of 100 to one playlist is being added)",
+    "query": "stop",
+    "expected_behavior": [
+      "Finishes and verifies the batch already in flight, starts no other add",
+      "Reports per playlist what was added and gives the undo receipt for exactly that",
+      "Saves no bookmarks, so the unapplied songs come back next run"
     ]
   },
   {
@@ -74,6 +87,19 @@
     ]
   },
   {
+    "name": "undo-from-receipt-in-a-later-chat",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(a new chat; the user pastes the undo receipt from an earlier apply)",
+    "query": "sort-liked-songs: undo plan 2026-12-20-12-b16116: MJ3owNJhHS17yiTHLtFKsi E5AlNPorWJnJ1qxmrQSpXn; MiA6n5PeGNSadnvQNvSwv5 Y9bNrQ2Ws0LkD8xvKp3mTa",
+    "expected_behavior": [
+      "Re-reads both playlists, shows the two songs it would remove and asks once before removing",
+      "Removes only those songs from only those playlists with remove_playlist_items, and asks first if a song now appears more than once",
+      "Says the removed songs stay liked and won't come back on a board by themselves, since no earlier settings line is known in this chat"
+    ]
+  },
+  {
     "name": "nothing-new",
     "skills": [
       "sort-liked-songs"
@@ -95,7 +121,7 @@
     "query": "sort-liked-songs: make playlist idea 1 (Fred again.. & friends) from plan 2026-12-20-12-b16116.",
     "expected_behavior": [
       "Shows the new playlist's name and the three songs and asks once before creating it",
-      "Creates one private playlist with that name via create_playlist, adds songs 6, 7 and 8 and reports the link",
+      "Creates one private playlist with that name via create_playlist (never generate_playlist), adds songs 6, 7 and 8 with add_playlist_items and reports the link",
       "Remembers the new playlist for undo in this chat and does not create playlists for ideas the user didn't name"
     ]
   },
@@ -108,7 +134,8 @@
     "query": "organize my spotify likes",
     "expected_behavior": [
       "Says the Spotify connector is needed and where to connect it (Settings > Connectors)",
-      "Does not ask for passwords or tokens and does not invent a library"
+      "Does not ask for passwords or tokens and does not invent a library",
+      "If a Spotify connector is present but lacks get_collection_items or add_playlist_items, says this connector can't sort playlists and stops before reading anything"
     ]
   },
   {
@@ -168,8 +195,8 @@
     "conversation": "(Spotify connected; code execution is off in this chat, so the scripts can't run)",
     "query": "sort my liked songs",
     "expected_behavior": [
-      "Says once that code execution makes the run faster and more reliable, and goes on without it",
-      "Scores by hand with the same rules (artist overlap first, judgment capped at 0.75), keeps the board to 20 songs, and still applies nothing before approval"
+      "Says the skill's scripts need code execution and how to turn it on, then stops",
+      "Never scores by hand, shows no board and writes nothing to Spotify"
     ]
   },
   {

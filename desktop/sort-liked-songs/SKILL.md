@@ -1,18 +1,20 @@
 ---
 name: sort-liked-songs
 description: >-
-  Sorts your Spotify Liked Songs into the playlists you already made, using Claude's
-  Spotify connector. Reads your newest likes, finds the ones not in any playlist yet,
-  matches each to your own playlists by the artists you already sorted there (plus tempo
-  and the playlist's theme), and shows a review board with a reason and confidence for
-  every move. Nothing changes until you approve; songs stay liked, and undo works in the
-  same chat. Use for "sort my liked songs", "organize my likes into playlists", "where do
-  my new likes go", "add liked songs to my playlists" or "clean up my Spotify likes".
+  Sorts a user's Spotify Liked Songs into the playlists they already made, through
+  Claude's Spotify connector. Finds the newest likes that aren't in any of their
+  playlists yet, proposes a home for each from their own sorting (a playlist that already
+  holds the artist) or a labelled guess, and shows a review board. Adds only the moves
+  they approve; songs stay liked, and undo is available. Use for "sort my liked songs",
+  "organize my Spotify likes", "where do my new likes go", "file my hearts into my
+  playlists", "clean up my liked songs". Not for building a new playlist from a mood or
+  prompt, playback, unliking, deduplicating a playlist, or other music services.
 license: MIT
+compatibility: "Needs Claude's Spotify connector with playlist changes allowed, and code execution (Python 3, standard library only)."
 metadata:
   side_effects: "true"
   trigger: "Sorting or organizing Spotify Liked Songs into existing playlists, or asking where new liked songs belong."
-  tags: "spotify, music, playlists, liked-songs, organize, automation, connector, artifact, desktop"
+  tags: "spotify, music, playlists, liked-songs, playlist-organizer, liked-songs-organizer, organize, automation"
   author: "mostafa-drz"
   bundle: "everyday-assistant"
 ---
@@ -26,12 +28,18 @@ that already holds that artist is the strongest signal there is. It shows every 
 move on one review board, with the reason and a confidence, and adds **only what you
 approve**. Songs stay in Liked Songs; the skill never unlikes, deletes or reorders.
 
-Needs the **Spotify connector** (claude.ai → Settings → Connectors). Code execution makes
-it faster and exact; without it the skill falls back to a shorter, hand-scored board.
-One reference, **read it every run**: [`connector.md`](./references/connector.md) (how
-to read the library, the judgment rubric, apply and undo). Data shape:
-[`evals/example-plan.json`](./evals/example-plan.json). Defaults:
-[Configuration](#configuration).
+Needs the **Spotify connector** and **code execution**. If the session's Spotify tools
+lack `get_collection_items` or `add_playlist_items`, say this connector can't sort
+playlists and stop. If `python3` can't run, say the scripts are needed and stop; never
+score by hand. One reference, **read it every run**:
+[`connector.md`](./references/connector.md) (how to read the library, the judgment
+rubric, apply and undo). Data shape: [`evals/example-plan.json`](./evals/example-plan.json).
+Defaults: [Configuration](#configuration).
+
+Paths like `scripts/score.py` are relative to this skill's folder (`${CLAUDE_SKILL_DIR}`
+in Claude Code). Write library.json, plan.json and board.html in a scratch folder (the
+sandbox on claude.ai; a temp dir such as `$TMPDIR/sort-liked-songs/` in Claude Code),
+never in the user's project: they hold playlist names and ids.
 
 ---
 
@@ -95,8 +103,8 @@ Never invent a URI; copy only ones the connector returned.
 2. For each song left **without a pick**, decide from the playlist names, the songs each
    already holds, and the music itself whether one playlist clearly fits, following the
    [judgment rubric](./references/connector.md#judgment). Add it with
-   `basis: "judgment"`, a confidence of **0.75 or less**, pre-ticked only at **0.70 or
-   more**, and a reason the user can check ("Old Tehran Radio: a 1970s recording").
+   `basis: "judgment"`, within the [judgment caps](#configuration), and a reason the
+   user can check ("Old Tehran Radio: a 1970s recording").
    Unsure stays unplaced. A wrong home is worse than no home.
 3. Never lift an artist-based pick by judgment; you may **lower** one and say why
    (a Christmas song by an artist from the workout list).
@@ -114,7 +122,8 @@ Never invent a URI; copy only ones the connector returned.
    `python3 scripts/render_board.py plan.json --data`.
    **Without artifacts**: `python3 scripts/render_board.py plan.json board.html` and share
    the file, or list the moves in chat as `1a Song → Playlist (92%)`.
-3. Two lines: how many moves are pre-ticked and the one call most worth a look. Tell
+3. Two lines: how many moves are pre-ticked, split by basis ("9 pre-ticked: 7 from your
+   sorting, 2 Claude's guesses (4, 11)"), and the one call most worth a look. Tell
    the user to tick or untick on the board and paste the **apply prompt**, say "apply"
    for the pre-ticked set, or "skip these". **Then stop.** Never apply in the same turn,
    and save no bookmark yet.
@@ -122,25 +131,13 @@ Never invent a URI; copy only ones the connector returned.
 ### 5. Apply, verify, report
 
 Only after the user approves in the chat, and only the moves they named. The plan id
-must match a board shown in this chat; word edits must name songs on the board and
-playlists in the plan. Rules in [`connector.md`](./references/connector.md#apply):
-
-- **Re-read each touched playlist**, skip any song it already holds, then add in
-  batches of up to 100 with `add_playlist_items`. Both sides of a close call: ask first.
-- Re-read from the page that held the old length to the end and confirm the songs are
-  there; re-read in full before any retry. Report per playlist with its link: added,
-  already there, failed. A "requires additional permissions" refusal means the
-  connector is read-only: say so and how to reconnect, and stop.
-- Keep the list of what you added, and the settings line from before, in the chat.
-  **"undo"**, in this chat, removes exactly the last apply's songs from exactly those
-  playlists after a re-read, and puts the old settings line back
-  ([undo](./references/connector.md#undo)).
-- **Then** save the settings line with the plan's `bookmarks` copied as they are
-  ([saved state](./references/connector.md#saved-state)), so this board's unplaced
-  songs don't come back as new. "skip these" saves them too, adding nothing.
-
-No code execution? Follow [the fallback](./references/connector.md#without-code-execution):
-same reads and rules, at most 20 songs, scored by hand.
+must match a board shown in this chat. A bare "apply" first repeats the moves in one
+line, with the same split by basis. Then follow
+[`connector.md` → Apply](./references/connector.md#apply) step by step: re-read, add
+only what's missing, verify, report per playlist with a copyable **undo receipt**, then
+save the plan's bookmarks ([saved state](./references/connector.md#saved-state)).
+"skip these" saves the bookmarks and adds nothing. **"undo"** follows
+[Undo](./references/connector.md#undo).
 
 ---
 
@@ -161,16 +158,17 @@ same reads and rules, at most 20 songs, scored by hand.
 
 **`help`**: one sentence on what this does, whether the Spotify connector is connected,
 the current settings, and the things to say: "sort my likes", "keep going", "apply",
-"skip these", "undo", "make playlist idea 1", `config`, `reset`.
+"skip these", "undo", "stop", "make playlist idea 1", `config`, `reset`.
 
 **`config`**: change settings in one round, showing current values: target and
-excluded playlists, window size, thresholds (`sure`, `maybe`, `second`, `close`), second
-playlist on or off. Save them as one "sort-liked-songs settings:" line in the
+excluded playlists, window size, second playlist on or off. (The `sure`, `maybe`,
+`second` and `close` thresholds change only when the user names one.) Save them as one
+"sort-liked-songs settings:" line in the
 [saved-state format](./references/connector.md#saved-state), replacing the old one: in memory on claude.ai
 and Desktop, in `~/.claude/skills/sort-liked-songs/preferences.md` in Claude Code.
 
 **`reset`**: says what will be forgotten, then removes the "sort-liked-songs settings:"
-line (targets, bookmarks, thresholds), going back to [Configuration](#configuration);
+line (targets, bookmarks, any changed thresholds), going back to [Configuration](#configuration);
 the next run starts from the newest likes again. It never touches Spotify or anything
 else in memory.
 

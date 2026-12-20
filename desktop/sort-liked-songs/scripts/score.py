@@ -110,7 +110,7 @@ def bpm_fit(bpm, prof):
     Half- and double-time readings count as the same tempo, and the reason says so."""
     if not prof or not isinstance(bpm, (int, float)) or bpm <= 0:
         return 0.0, None
-    spread = max(prof["q3"] - prof["q1"], 8.0)
+    spread = max(prof["q3"] - prof["q1"], 8.0)   # a tight playlist (124-126) shouldn't punish 120
     best, felt = min((abs(b - prof["median"]), b) for b in (bpm, bpm * 2, bpm / 2))
     shown = (f"{round(bpm)} BPM" if felt == bpm else
              f"{round(bpm)} BPM ({round(felt)} {'double' if felt > bpm else 'half'}-time)")
@@ -300,15 +300,19 @@ def score(library):
             if not hits:
                 continue
             total = sum(n for _, n in hits)
+            # More shared songs, more certainty, with fast diminishing returns: one song is
+            # suggestive, three is about as sure as artist evidence gets.
             strength = 1 - math.exp(-total / 1.0)                  # 1 song .63, 2 .86, 3 .95
             specific = max(n / spread[a["uri"]] for a, n in hits)  # 1.0 = only here
+            # An artist spread across several playlists still counts, at a bit over half
+            # weight; one found only here counts in full. Check changes with evals/holdout.py.
             base = strength * (0.55 + 0.45 * specific)
             # One shared song through a featured artist is thin: shown, not pre-ticked.
             thin = total == 1 and hits[0][0]["uri"] != artists[0]["uri"]
             nudge, bpm_reason = bpm_fit(song["bpm"], profiles[i])
             conf = max(0.0, min(0.97, base + nudge))
             if thin:                                   # after the nudge: tempo can't lift it
-                conf = min(conf, settings["sure"] - 0.02)
+                conf = min(conf, settings["sure"] - 0.02)   # just under "sure": shown, never pre-ticked
             conf = round(conf, 2)
             reasons = [
                 f"{a['name']} is already here ({n} {'song' if n == 1 else 'songs'})"

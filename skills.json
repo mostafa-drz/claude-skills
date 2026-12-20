@@ -843,18 +843,17 @@
     {
       "name": "sort-liked-songs",
       "platform": "desktop",
-      "description": "Sorts your Spotify Liked Songs into the playlists you already made, using Claude's Spotify connector. Reads your newest likes, finds the ones not in any playlist yet, matches each to your own playlists by the artists you already sorted there (plus tempo and the playlist's theme), and shows a review board with a reason and confidence for every move. Nothing changes until you approve; songs stay liked, and undo works in the same chat. Use for \"sort my liked songs\", \"organize my likes into playlists\", \"where do my new likes go\", \"add liked songs to my playlists\" or \"clean up my Spotify likes\".",
+      "description": "Sorts a user's Spotify Liked Songs into the playlists they already made, through Claude's Spotify connector. Finds the newest likes that aren't in any of their playlists yet, proposes a home for each from their own sorting (a playlist that already holds the artist) or a labelled guess, and shows a review board. Adds only the moves they approve; songs stay liked, and undo is available. Use for \"sort my liked songs\", \"organize my Spotify likes\", \"where do my new likes go\", \"file my hearts into my playlists\", \"clean up my liked songs\". Not for building a new playlist from a mood or prompt, playback, unliking, deduplicating a playlist, or other music services.",
       "trigger": "Sorting or organizing Spotify Liked Songs into existing playlists, or asking where new liked songs belong.",
       "tags": [
         "spotify",
         "music",
         "playlists",
         "liked-songs",
+        "playlist-organizer",
+        "liked-songs-organizer",
         "organize",
-        "automation",
-        "connector",
-        "artifact",
-        "desktop"
+        "automation"
       ],
       "icon": "https://raw.githubusercontent.com/mostafa-drz/claude-skills/main/desktop/sort-liked-songs/icon.svg",
       "url": "https://github.com/mostafa-drz/claude-skills/blob/main/desktop/sort-liked-songs/SKILL.md",
