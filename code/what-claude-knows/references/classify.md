@@ -12,7 +12,8 @@ Contents: 1. Copy, don't retype · 2. Categories · 3. Origin and subject · 4. 
 ## 1. Copy, don't retype
 
 For every scanned item that isn't `archived`, write one memory and **copy these fields
-exactly** from the item: `id`, `text`, `fp`, `file`, `line`. Set `source` to the item's
+exactly** from the item: `id`, `text`, `fp`, `file`, `line`, and `loads` when it has one
+(when Claude reads it: every session, on demand, or not at all). Set `source` to the item's
 `source` and `where` to something a person can find: `~/.claude/CLAUDE.md:15`,
 `MEMORY.md:12`, or for chat memory the file and heading (`topics/fitness.md · Running`).
 
@@ -21,8 +22,12 @@ never type a secret, card, IBAN or ID number yourself: the validator rejects the
 A text over 400 characters is shortened by cutting the end and adding `…`.
 
 Archived items (under a `History` heading) are the past by design: count them in the
-closing line, don't put them on the page. Skip items that are pure structure (a lone
-heading word, an index line that only links to a note file).
+closing line, don't put them on the page. Every other item goes on the page (the validator
+checks), even pure structure such as an index line: give it `CTX` and `keep`. The user
+can't decide on what they can't see.
+
+A line that is this skill's own saved setting (Desktop `config` saves one) gets `PREF`,
+`keep`, and the why "This skill's own setting; change it with config."
 
 `learned`: the item's `date` when it is a real date for that line or note, else `null`.
 A file's modified time dates the file, not the line: use it only for single-fact notes.
@@ -47,9 +52,9 @@ billing@company.com" is CONTACT at most, and a "token" that is a placeholder is 
 | ORIGIN | Race & ethnicity | high | racial or ethnic origin, heritage tied to a person |
 | BIO | Biometric & genetic | high | DNA results, face or voice prints |
 | MINOR | Children | high | a child's name, age, school, routine |
-| LOC | Home & exact places | medium | street address, GPS, a fixed place + time routine |
+| LOC | Home & exact places | high | street address, GPS, a fixed place + time routine (a city alone is CTX) |
 | CONTACT | Contact details | medium | personal phone, personal email |
-| THIRD | Other people | medium | facts about someone else, above all their private life |
+| THIRD | Other people | medium | facts about someone else; add HEALTH, SEX, CRIM… too when it's their private life (the page blurs anything about someone else) |
 | WORK | Confidential work | medium | unreleased plans, client names, internal numbers, salaries, a job search |
 | MONEY | Money situation | medium | debt, income, money worries (not account numbers) |
 | INFER | Guesses about you | medium | anything Claude concluded rather than was told |
@@ -97,7 +102,10 @@ pre-picks nothing for it. Fixed rules (the validator enforces the first four):
 10. Everything else → `keep`, with a short reason it helps.
 
 `new_text` (for `fix`) is the exact replacement line, in the user's voice, without the
-`- ` bullet or `[stated]` tag (the apply step keeps those).
+`- ` bullet or `[stated]` tag (the apply step keeps those). It is one plain line: no line
+break, no heading, `@import`, fence or comment, and no masked `••••••` or shortened `…`
+text (write the full line, or suggest `delete`). The validator and the apply step both
+refuse anything else, because a fix lands in a file Claude loads.
 
 When severity is uncertain, flag one level higher but suggest one level gentler: put the
 category on, and suggest `fix` or `ask` rather than `delete`. The user decides with one tap.
@@ -106,7 +114,9 @@ category on, and suggest `fix` or `ask` rather than `delete`. The user decides w
 
 `portrait.headline` is one sentence that answers "who does Claude think I am?" and
 `portrait.lines` are 3 to 6 lines, each with the `ids` it rests on. Build both **only from
-low and medium memories** (the validator rejects a high one). The portrait is the part
+low and medium memories, never about a child** (the validator rejects them). A street
+address is LOC (high), so the portrait says nothing about where the user lives unless a
+plain city line exists. The portrait is the part
 people share; it must be true, specific, kind and free of sensitive detail.
 
 `combined` (optional): when 2+ memories that each look harmless would together locate,

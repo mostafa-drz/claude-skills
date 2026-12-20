@@ -2,25 +2,31 @@
 """Apply a plan copied from the what-claude-knows page to memory FILES.
 
 Usage:
-  python3 scripts/apply_plan.py plan.txt [--project DIR]            dry run: print the exact diff, change nothing
-  python3 scripts/apply_plan.py plan.txt [--project DIR] --yes      apply it, after backing up every file touched
-  python3 scripts/apply_plan.py plan.txt [--project DIR] --verify   after applying: did each change land, per file?
+  python3 scripts/apply_plan.py plan.txt --items items.json            dry run: what would change, changes nothing
+  python3 scripts/apply_plan.py plan.txt --items items.json --yes      apply it, after backing up every file touched
+  python3 scripts/apply_plan.py plan.txt --items items.json --verify   after applying: did each change land?
 
 plan.txt is what "Copy plan for Claude" produced (the "what-claude-knows apply" line and
-the fenced JSON); the bare JSON works too. Standard library only.
+the fenced JSON); the bare JSON works too. items.json is the scan the review was built
+from. Standard library only.
 
-Only file-based memory is applied here: Claude Code's CLAUDE.md layers, rules and auto
-memory, and an unzipped export folder given with --root. Changes to memory reached through
-memory tools (claude.ai chat memory, cloud-session notes) are listed under "use_tools" for
-Claude to apply with those tools, never written to a file.
+Only file-based memory is applied here: Claude Code's CLAUDE.md layers, rules, imports
+and auto memory. Changes to memory reached through memory tools (claude.ai chat memory,
+cloud-session notes) are listed under "use_tools" for Claude to apply with those tools.
 
 Safety, enforced here rather than hoped for:
-- every change is found again by the fingerprint the scan took of the ORIGINAL text. If no
-  item in that file has it any more, the memory changed after the review: it is skipped and
-  reported, never guessed at;
-- only files inside ~/.claude, the --project folder or the --root folder are written. The
-  organization's managed CLAUDE.md never is;
-- a dry run is the default; --yes first copies each file into the backup folder, then writes;
+- the plan is checked against the scan: a change whose id, file and fingerprint aren't the
+  scan's, or whose file wasn't scanned from a writable source, is refused. A forged or
+  edited plan can't reach any other file;
+- every change is found again by the fingerprint of the ORIGINAL text. If it isn't in the
+  file any more, the memory changed after the review: skipped and reported, never guessed;
+- the dry run shows the text actually found in the file (masked) and how many lines it
+  spans, not the plan's description of it;
+- a fix is one plain line: no line breaks, headings, @imports, code fences, comments or
+  masked text, so it can't smuggle new instructions into a file Claude loads;
+- --yes first copies each file into a new owner-only backup folder, then writes, keeping
+  the file's line endings. A ledger records what was applied, so pasting the same plan
+  again changes nothing (even where two lines are identical);
 - a delete removes exactly the item's lines, a fix replaces them and keeps the bullet and its
   [stated] tag, and nothing else in the file moves.
 """
@@ -35,187 +41,212 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scan_memory import BULLET_RE, TAG_RE, detect, fingerprint, split_items  # noqa: E402
+from scan_memory import BULLET_RE, IMPORT_RE, TAG_RE, clean, detect, fingerprint, split_items  # noqa: E402
 
-FILE_SOURCES = ("user-md", "project-md", "local-md", "dir")
+FILE_SOURCES = ("user-md", "project-md", "local-md", "parent-md", "nested-md", "import")
+MANAGED = ("/etc/claude-code", "/Library/Application Support/ClaudeCode", "C:/Program Files/ClaudeCode")
 
 
 def parse_plan(text):
     m = re.search(r"```(?:json)?\s*\n(.*?)\n```", text, re.S)
-    body = m.group(1) if m else text
-    plan = json.loads(body)
-    if plan.get("skill") != "what-claude-knows" or not isinstance(plan.get("changes"), list):
+    plan = json.loads(m.group(1) if m else text)
+    if not isinstance(plan, dict) or plan.get("skill") != "what-claude-knows" or not isinstance(plan.get("changes"), list):
         raise ValueError("not a what-claude-knows plan (missing skill or changes)")
     return plan
 
 
-def resolve(display, project, root):
-    if display.startswith("~"):
-        return Path(os.path.expanduser(display))
-    p = Path(display)
-    if root and not p.is_absolute():
-        return Path(root) / display.lstrip("/")
-    if root and display.startswith("/") and not p.exists():
-        return Path(root) / display.lstrip("/")
-    if project and not p.is_absolute():
-        return Path(project) / p
-    return p
+def bad_after(after):
+    """Why this replacement text can't be written, or None."""
+    if re.search(r"[\r\n]", after):
+        return "the new text has a line break; a fix is one line"
+    if re.match(r"\s*(?:#|@|```|~~~|---|<!--|>)", after) or "<!--" in after or IMPORT_RE.search(after):
+        return "the new text starts a heading, import, fence or comment; a fix is plain text"
+    if re.search(r"[\u2022\u2026]", after):
+        return "the new text contains masked or shortened text (• or …); type the full line"
+    masked, hits = detect(after)
+    if masked != after or any(h["category"] in ("SEC", "FIN", "GOVID", "INJ") for h in hits):
+        return "the new text contains a secret, account number or instruction to Claude"
+    return None
 
 
-def allowed(path, project, root):
-    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").expanduser().resolve()
-    roots = [home] + [Path(x).expanduser().resolve() for x in (project, root) if x]
-    try:
-        rp = path.resolve()
-    except OSError:
-        return False
-    if str(rp).startswith(("/etc/claude-code", "/Library/Application Support/ClaudeCode")):
-        return False
-    return any(rp == r or r in rp.parents for r in roots)
+def file_path(display):
+    return Path(os.path.expanduser(display)) if display.startswith("~") else Path(display)
 
 
-def find(lines_text, fp, hint_line):
-    """Return (start_line, n_lines, raw) of the item with this fingerprint, nearest the hint."""
-    _, chunks = split_items(lines_text)
-    hits = [(ln, raw) for ln, _, raw, _ in chunks if fingerprint(raw) == fp]
-    if not hits:
-        return None
-    ln, raw = min(hits, key=lambda h: abs(h[0] - (hint_line or h[0])))
-    return ln, raw.count("\n") + 1, raw
-
-
-def landed(text, c):
-    """True when this change is already reflected in the file's text (per file, never global:
-    the same line can legitimately live in another file)."""
+def find_all(text, fp):
+    """(start_line, n_lines, raw) for every item in the file with this fingerprint."""
     _, chunks = split_items(text)
-    fps = {fingerprint(raw) for _, _, raw, _ in chunks}
-    if c["fp"] in fps:
-        return False
-    if c["action"] == "delete":
-        return True
-    after = re.sub(r"\s+", " ", c["after"]).strip()
-    return any(after in re.sub(r"\s+", " ", raw) for _, _, raw, _ in chunks)
+    return [(ln, raw.count("\n") + 1, raw) for ln, _, raw, _ in chunks if fingerprint(raw) == fp]
 
 
 def replacement(raw, new_text):
     first = raw.split("\n", 1)[0]
     bullet = BULLET_RE.match(first)
-    prefix = bullet.group(0) if bullet else ""
-    rest = first[len(prefix):]
-    tag = TAG_RE.match(rest)
-    tag_txt = tag.group(0) if tag else ""
-    indent = re.match(r"^\s*", first).group(0) if not bullet else ""
-    return f"{indent}{prefix}{tag_txt}{new_text.strip()}"
+    prefix = bullet.group(0) if bullet else re.match(r"^\s*", first).group(0)
+    tag = TAG_RE.match(first[len(prefix):])
+    return f"{prefix}{tag.group(0) if tag else ''}{new_text.strip()}"
+
+
+def read_file(path):
+    """(text with \\n, newline style) or raise ValueError with a reason."""
+    data = path.read_bytes()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("not UTF-8 text; change it by hand") from None
+    nl = "\r\n" if "\r\n" in text else "\n"
+    return text.replace("\r\n", "\n"), nl
+
+
+def load_ledger(root):
+    try:
+        return json.loads((root / "ledger.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("plan")
-    ap.add_argument("--project", help="the project folder whose CLAUDE.md files the review included")
-    ap.add_argument("--root", help="the folder an export was unzipped into (for --dir scans)")
+    ap.add_argument("--items", required=True, help="the scan (items.json) the review was built from")
     ap.add_argument("--yes", action="store_true", help="apply; without it this is a dry run")
     ap.add_argument("--verify", action="store_true", help="report whether each file change has landed; writes nothing")
     ap.add_argument("--backup-dir", default=str(Path.home() / ".claude" / "skills" / "what-claude-knows" / "backups"))
     args = ap.parse_args()
     try:
         plan = parse_plan(Path(args.plan).read_text(encoding="utf-8"))
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"ERROR: cannot read the plan: {exc}")
         return 1
     if plan.get("surface") == "demo":
         print("This is the demo plan: nothing real to apply. Run the skill on your own memory to get a real one.")
         return 0
+    try:
+        scan = json.loads(Path(args.items).read_text(encoding="utf-8"))
+        scanned = {it["id"]: it for it in scan["items"]}
+        writable = {s["id"] for s in scan["sources"] if s.get("writable")}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"ERROR: cannot read the scan {args.items}: {exc}")
+        return 1
+
+    review = re.sub(r"[^A-Za-z0-9-]", "", str(plan.get("review") or "plan"))[:40] or "plan"
+    root = Path(args.backup_dir).expanduser()
+    ledger = load_ledger(root)
+    done = set(ledger.get(review, []))
 
     report = {"applied": [], "would_apply": [], "already_applied": [], "skipped": [], "use_tools": []}
     if args.verify:
-        report = {"landed": [], "not_landed": [], "use_tools": []}
+        report = {"landed": [], "not_landed": [], "skipped": [], "use_tools": []}
     per_file = {}
     for c in plan["changes"]:
+        if not isinstance(c, dict):
+            report["skipped"].append({"id": None, "why": "not a change object"})
+            continue
         cid, action = c.get("id"), c.get("action")
         if action not in ("delete", "fix"):
             report["skipped"].append({"id": cid, "why": f"unknown action {action!r}"})
             continue
         if action == "fix":
-            after = (c.get("after") or "").strip()
-            if not after:
-                report["skipped"].append({"id": cid, "why": "fix with no new text"})
+            after = c.get("after") if isinstance(c.get("after"), str) else ""
+            why = "fix with no new text" if not after.strip() else bad_after(after)
+            if why:
+                report["skipped"].append({"id": cid, "why": why})
                 continue
-            masked, _ = detect(after)
-            if masked != after:
-                report["skipped"].append({"id": cid, "why": "the new text contains a secret or account number"})
-                continue
-        src = c.get("source", "")
-        is_file = src in FILE_SOURCES or src.startswith("auto:")
-        if not is_file or not c.get("file"):
+        src = str(c.get("source", ""))
+        if not (src in FILE_SOURCES or src.startswith("auto:")):
             report["use_tools"].append(c)
             continue
-        if not c.get("fp"):
-            report["skipped"].append({"id": cid, "why": "no fingerprint, so the line can't be confirmed; re-run the review"})
+        it = scanned.get(cid)
+        if not it or it.get("file") != c.get("file") or it.get("fp") != c.get("fp") or it.get("source") != src:
+            report["skipped"].append({"id": cid, "why": "doesn't match the scan (id, file and fingerprint); not written"})
             continue
-        path = resolve(c["file"], args.project, args.root)
-        if not allowed(path, args.project, args.root):
-            report["skipped"].append({"id": cid, "why": f"{c['file']} is outside ~/.claude and the project; not written"})
+        if src not in writable or str(file_path(it["file"])).startswith(MANAGED):
+            report["skipped"].append({"id": cid, "why": f"{it['file']} is read-only here; not written"})
             continue
-        per_file.setdefault(path, []).append(c)
+        per_file.setdefault(it["file"], []).append(c)
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    for path, changes in per_file.items():
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    dest = None
+    for display, changes in per_file.items():
+        path = file_path(display)
         try:
-            text = path.read_text(encoding="utf-8")
-        except OSError as exc:
+            text, nl = read_file(path)
+        except (OSError, ValueError) as exc:
             for c in changes:
-                report["skipped"].append({"id": c["id"], "why": f"cannot read {c['file']}: {exc}"})
+                report["skipped"].append({"id": c["id"], "why": f"cannot read {display}: {exc}"})
             continue
         if args.verify:
             for c in changes:
-                (report["landed"] if landed(text, c) else report["not_landed"]).append(
-                    {"id": c["id"], "file": c["file"], "action": c["action"]})
+                # The scan says how many copies of this line there were; a delete landed when one is gone.
+                before_n = sum(1 for x in scanned.values() if x["file"] == display and x["fp"] == c["fp"])
+                gone = sum(1 for x in plan["changes"] if isinstance(x, dict) and x.get("file") == display
+                           and x.get("fp") == c["fp"] and x.get("id") in done)
+                now_n = len(find_all(text, c["fp"]))
+                ok = c["id"] in done and now_n <= before_n - gone
+                if ok and c["action"] == "fix":
+                    after = re.sub(r"\s+", " ", c["after"]).strip()
+                    ok = any(after in re.sub(r"\s+", " ", raw) for _, _, raw, _ in split_items(text)[1])
+                (report["landed"] if ok else report["not_landed"]).append({"id": c["id"], "file": display, "action": c["action"]})
             continue
         lines = text.split("\n")
-        located = []
+        located, taken = [], set()
         for c in changes:
-            hit = find(text, c["fp"], c.get("line"))
-            if not hit:
-                if landed(text, c):
-                    report["already_applied"].append({"id": c["id"], "file": c["file"]})
-                else:
-                    report["skipped"].append({"id": c["id"], "why": "changed or removed since the review; re-run the review for it"})
+            if c["id"] in done:
+                report["already_applied"].append({"id": c["id"], "file": display})
                 continue
+            hint = scanned[c["id"]].get("line") or 0
+            hits = [h for h in find_all(text, c["fp"]) if h[0] not in taken]
+            if not hits:
+                report["skipped"].append({"id": c["id"], "why": "changed or removed since the review; re-run the review for it"})
+                continue
+            hit = min(hits, key=lambda h: abs(h[0] - hint))
+            taken.add(hit[0])
             located.append((hit, c))
-        spans = sorted(((h[0], h[0] + h[1] - 1) for h, _ in located))
+        spans = sorted((h[0], h[0] + h[1] - 1) for h, _ in located)
         if any(a[1] >= b[0] for a, b in zip(spans, spans[1:])):
             for _, c in located:
                 report["skipped"].append({"id": c["id"], "why": "two changes overlap in this file; apply them one review at a time"})
             continue
         for (start, n, raw), c in sorted(located, key=lambda x: -x[0][0]):
-            entry = {"id": c["id"], "file": c["file"], "line": start, "action": c["action"], "before": c.get("before")}
+            entry = {"id": c["id"], "file": display, "line": start, "lines": n, "action": c["action"],
+                     "found": detect(clean(raw)[0])[0][:300]}
             if c["action"] == "delete":
                 del lines[start - 1:start - 1 + n]
                 # Don't leave a double blank where a paragraph was.
-                if start - 1 < len(lines) and start - 2 >= 0 and lines[start - 2].strip() == "" and lines[start - 1].strip() == "":
+                if 0 <= start - 2 and start - 1 < len(lines) and not lines[start - 2].strip() and not lines[start - 1].strip():
                     del lines[start - 1]
             else:
-                new_line = replacement(raw, c["after"])
-                lines[start - 1:start - 1 + n] = [new_line]
-                entry["after"] = c["after"]
+                lines[start - 1:start - 1 + n] = [replacement(raw, c["after"])]
+                entry["after"] = c["after"].strip()
             if c.get("rotate"):
                 entry["rotate"] = True
             (report["applied"] if args.yes else report["would_apply"]).append(entry)
-        if args.yes and located and not args.verify:
-            dest = Path(args.backup_dir).expanduser() / f"{plan.get('review', 'plan')}-{stamp}"
-            dest.mkdir(parents=True, exist_ok=True)
-            # The backup holds the very lines being removed (secrets included): owner-only.
-            for d in [dest] + list(dest.parents):
-                if d == Path(args.backup_dir).expanduser().parent:
-                    break
-                with contextlib.suppress(OSError):
-                    d.chmod(0o700)
+        if args.yes and located:
+            if dest is None:
+                root.mkdir(parents=True, exist_ok=True)
+                dest = (root / f"{review}-{stamp}").resolve()
+                if root.resolve() not in dest.parents:
+                    print("ERROR: backup folder escaped its root; nothing written")
+                    return 1
+                dest.mkdir()                      # new every run: an earlier backup is never overwritten
+                # The backup holds the very lines being removed (secrets included): owner-only.
+                for d in (root, dest):
+                    with contextlib.suppress(OSError):
+                        d.chmod(0o700)
             safe = re.sub(r"[^A-Za-z0-9._-]+", "_", str(path))[-150:]
             shutil.copy2(path, dest / safe)
             with contextlib.suppress(OSError):
                 (dest / safe).chmod(0o600)
-            path.write_text("\n".join(lines), encoding="utf-8")
+            path.write_bytes(nl.join(lines).encode("utf-8"))
+            done.update(c["id"] for _, c in located)
             report["backup"] = str(dest)
+    if args.yes and report["applied"]:
+        ledger[review] = sorted(done)
+        tmp = root / "ledger.json.tmp"
+        tmp.write_text(json.dumps(ledger), encoding="utf-8")
+        with contextlib.suppress(OSError):
+            tmp.chmod(0o600)
+        tmp.replace(root / "ledger.json")
 
     report["mode"] = "verify" if args.verify else "applied" if args.yes else "dry-run"
     print(json.dumps(report, ensure_ascii=False, indent=1))

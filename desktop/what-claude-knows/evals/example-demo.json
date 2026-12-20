@@ -12,12 +12,12 @@
   {"label": "Project memories", "why": "Each claude.ai project keeps its own memory; open the project and run this there"}
  ],
  "portrait": {
-  "headline": "A backend engineer in Lisbon who ships Go services, runs on weekdays, and is planning a move.",
+  "headline": "A backend engineer who ships Go services, trains for a half marathon, and is planning a move to Porto.",
   "lines": [
    {"text": "Works as a senior backend engineer at a fintech, mostly Go and Postgres.", "ids": ["m01", "m02", "m14"]},
    {"text": "Likes short answers, tables over prose, and British spelling.", "ids": ["m03", "m04"]},
-   {"text": "Lives in Lisbon and is planning a move to Porto in spring 2027.", "ids": ["m07", "m19", "m21"]},
-   {"text": "Training for the Porto half marathon and runs early on weekdays.", "ids": ["m10", "m22"]},
+   {"text": "Is planning a move to Porto in spring 2027.", "ids": ["m19", "m21"]},
+   {"text": "Training for the Porto half marathon in April 2027.", "ids": ["m10"]},
    {"text": "Is learning Portuguese and reads sci-fi.", "ids": ["m12", "m13"]}
   ]
  },

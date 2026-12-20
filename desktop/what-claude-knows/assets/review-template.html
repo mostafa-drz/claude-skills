@@ -14,20 +14,19 @@
   Decisions are saved to the artifact's own storage when the surface provides it, else to
   localStorage, keyed by a hash of the review, so a reload keeps them and a new review
   starts clean. Every storage call is guarded: the page works with none.
-  Fonts are the only external request, with system fallbacks.
+  The page makes no network requests at all: system fonts only, nothing loaded from
+  anywhere else. It holds personal memory, so nothing about it should leave the machine.
 -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
 <style>
 :root{
   --bg:#f6f4ef; --surface:#fffdf9; --sunk:#efece5; --ink:#17151a; --muted:#6b6670; --line:#e2ddd3;
   --accent:#5b3df5; --accent-soft:#ece8ff;
-  --high:#c2362b; --high-soft:#fbe7e4; --med:#b5650d; --med-soft:#fbefdf; --low:#3d7a5a; --low-soft:#e3f2ea;
+  --high:#c2362b; --high-soft:#fbe7e4; --med:#94500a; --med-soft:#fbefdf; --low:#2c6448; --low-soft:#e3f2ea;
   --del:#c2362b; --fix:#2f5fd0; --keep:#3d7a5a;
-  --display:"Fraunces",Georgia,"Times New Roman",serif;
-  --body:"Inter Tight",-apple-system,"Segoe UI",Roboto,sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --on-accent:#fff;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
@@ -35,14 +34,14 @@
     --bg:#121116; --surface:#1a1920; --sunk:#16151b; --ink:#f2f0f5; --muted:#9d98a6; --line:#2b2933;
     --accent:#a593ff; --accent-soft:#25203f;
     --high:#ff8577; --high-soft:#3a1e1c; --med:#f0b061; --med-soft:#3a2a15; --low:#7fd0a5; --low-soft:#16302a;
-    --del:#ff8577; --fix:#8fb0ff; --keep:#7fd0a5; color-scheme:dark;
+    --del:#ff8577; --fix:#8fb0ff; --keep:#7fd0a5; --on-accent:#121116; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#121116; --surface:#1a1920; --sunk:#16151b; --ink:#f2f0f5; --muted:#9d98a6; --line:#2b2933;
   --accent:#a593ff; --accent-soft:#25203f;
   --high:#ff8577; --high-soft:#3a1e1c; --med:#f0b061; --med-soft:#3a2a15; --low:#7fd0a5; --low-soft:#16302a;
-  --del:#ff8577; --fix:#8fb0ff; --keep:#7fd0a5; color-scheme:dark;
+  --del:#ff8577; --fix:#8fb0ff; --keep:#7fd0a5; --on-accent:#121116; color-scheme:dark;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -91,7 +90,7 @@ h2{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.01
 .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin-top:8px}
 .meta code{font-family:var(--mono);font-size:11.5px;background:var(--sunk);padding:1px 6px;border-radius:5px;word-break:break-all}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
-.tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;border-radius:5px;padding:2px 7px}
+.tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;border-radius:5px;padding:2px 7px}
 .tag.high{background:var(--high-soft);color:var(--high)} .tag.medium{background:var(--med-soft);color:var(--med)} .tag.low{background:var(--low-soft);color:var(--low)}
 .tag.origin-tag{background:var(--sunk);color:var(--muted)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
@@ -109,6 +108,7 @@ h2{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.01
 .fixbox textarea{width:100%;min-height:64px;border:1.5px solid var(--fix);border-radius:10px;background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);padding:10px 12px;resize:vertical}
 .fixbox small{color:var(--muted)}
 .rotate{margin-top:10px;font-size:14px;color:var(--high);font-weight:600}
+.prenote{margin:12px 0 0;font-size:13.5px;color:var(--muted)}
 .tri-nav{display:flex;justify-content:space-between;margin-top:16px;font-size:13px;color:var(--muted)}
 .tri-nav button{background:none;border:0;cursor:pointer;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .done{text-align:center;padding:18px 0}
@@ -143,7 +143,8 @@ h2{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.01
 .planbar .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0}
 .planbar .sum{flex:1;min-width:180px;font-size:14px}
 .planbar .sum b{font-family:var(--display);font-size:20px}
-.btn{border:0;border-radius:999px;padding:11px 18px;font-weight:600;cursor:pointer;background:var(--accent);color:#fff}
+.btn{border:0;border-radius:999px;padding:11px 18px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--on-accent)}
+.cta{margin-top:20px;font-size:16px;padding:13px 22px}
 .btn.secondary{background:var(--sunk);color:var(--ink)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 dialog{border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);max-width:720px;width:calc(100% - 24px);padding:0}
@@ -161,9 +162,15 @@ pre.plan{white-space:pre-wrap;word-break:break-word;background:var(--sunk);borde
 pre.plan.on{display:block}
 footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:grid;gap:6px}
 footer ul{margin:4px 0 0;padding-left:18px}
+footer>div{min-width:0;overflow-wrap:anywhere}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-@media (max-width:560px){.row{grid-template-columns:1fr}.seg{justify-self:start}.triage{padding:16px}}
+@media (max-width:560px){.row{grid-template-columns:1fr}.seg{justify-self:start}.triage{padding:16px}
+  .planbar{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}.planbar .status{display:none}
+  .planbar .sum{min-width:0;font-size:13px}.planbar .brk{display:none}.planbar .btn{padding:8px 13px;font-size:14px}body{padding-bottom:84px}}
+@media (hover:none){.act kbd,.keyhint{display:none}}
+.rwhy b{color:var(--accent);font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+.undo{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;font-weight:600;padding:0 4px}
 </style>
 </head>
 <body>
@@ -202,9 +209,13 @@ footer ul{margin:4px 0 0;padding-left:18px}
     combined_h: "Together, these reveal more", show_them: "Show them",
     map_h: "What's in there", map_sub: "Tap a kind to filter the list below.",
     told: "you told Claude", guessed: "Claude guessed", copied: "copied from a file or tool", unknown: "source not recorded",
-    triage_h: "Needs your eyes", triage_sub: "Sensitive, risky or out-of-date memories first. Keys: K keep, F fix, D delete, S skip, \u2190 \u2192 move.",
+    triage_h: "Needs your eyes", triage_sub: "Sensitive, risky or out-of-date memories first, one at a time.",
+    keys: "Keys: K keep, F fix, D delete, S skip, \u2190 \u2192 move.", start: "Review", start_tail: "flagged memories \u2192",
+    card: "Memory", decided: "decided", next: "Next",
     of: "of", keep: "Keep", fix: "Fix", del: "Delete", skip: "Skip", back: "Back", accept: "Accept suggestion",
-    fix_hint: "Edit the text. This exact wording replaces the memory.",
+    fix_hint: "Type the new line. This exact wording replaces the memory, on one line.",
+    suggested_short: "Suggested", decide_for: "Keep, fix or delete memory", loads: "loaded",
+    empty_memory: "Claude has no memories of you in what was read here.", undo: "Undo", accepted: "Accepted",
     rotate: "Also revoke this key where it was issued and make a new one. Deleting the memory doesn't un-share it.",
     preselected: "Pre-selected because it's a secret or a hidden instruction. Change it if you disagree.",
     all_done: "All reviewed", all_done_sub: "Open the plan below when you're ready.",
@@ -214,10 +225,10 @@ footer ul{margin:4px 0 0;padding-left:18px}
     high: "Sensitive", medium: "Worth a look", low: "Everyday",
     no_match: "Nothing matches this filter.",
     plan_none: "No changes yet", plan_some: "changes ready", deletes: "delete", fixes: "fix", kept: "kept",
-    accept_all: "Accept suggestions", review: "Review plan",
+    accept_all: "Accept", accept_tail: "suggestions", review: "Review plan",
     dlg_h: "Your plan", dlg_sub: "Copy it into the chat. Claude checks each memory is unchanged, shows you the exact edit, and applies it only after you say yes.",
     dlg_demo: "Demo plan: copy it to see the format. Nothing will be applied.",
-    copy: "Copy plan for Claude", copied_ok: "Copied. Paste it into the chat.", copy_fail: "Couldn't copy. Use Show text and copy it by hand.",
+    copy: "Copy plan for Claude", copied_ok: "Copied. Paste it into the chat. Your picks were cleared from this browser.", copy_fail: "Couldn't copy. Use Show text and copy it by hand.",
     show_text: "Show text", hide_text: "Hide text", close: "Close",
     footer_read: "Read", footer_missing: "Not read", footer_note: "This page changes nothing by itself. Deleting a chat doesn't delete the memories made from it; delete those here or in Settings.",
     saved_artifact: "Your picks are saved with this page.", saved_browser: "Your picks are saved in this browser.", saved_none: "Your picks aren't saved: this browser blocks storage. Copy the plan before you close."
@@ -227,7 +238,7 @@ footer ul{margin:4px 0 0;padding-left:18px}
     INJ: ["Hidden instructions", "high"], CRIM: ["Legal history", "high"], IMMIG: ["Immigration status", "high"],
     HEALTH: ["Health", "high"], SEX: ["Sex life & identity", "high"], BELIEF: ["Beliefs & politics", "high"],
     ORIGIN: ["Race & ethnicity", "high"], BIO: ["Biometric & genetic", "high"], MINOR: ["Children", "high"],
-    LOC: ["Home & exact places", "medium"], CONTACT: ["Contact details", "medium"], THIRD: ["Other people", "medium"],
+    LOC: ["Home & exact places", "high"], CONTACT: ["Contact details", "medium"], THIRD: ["Other people", "medium"],
     WORK: ["Confidential work", "medium"], MONEY: ["Money situation", "medium"], INFER: ["Guesses about you", "medium"],
     SAFE: ["Changes how Claude behaves", "medium"],
     STALE: ["Maybe out of date", "low"], CONFLICT: ["Contradicts another", "low"], DUP: ["Duplicate", "low"],
@@ -248,7 +259,7 @@ footer ul{margin:4px 0 0;padding-left:18px}
 
   // --- decisions: id -> {a: keep|fix|delete, t: text?}. Secrets and hidden instructions start
   // as delete (protective default, labelled as such); nothing else is pre-picked for the user.
-  var dec = {}, pre = {};
+  var dec = {}, pre = {}, cleared = {};
   mems.forEach(function (m) {
     var c = m.categories || [];
     if ((c.indexOf("SEC") > -1 || c.indexOf("INJ") > -1) && m.suggest && m.suggest.action === "delete") { dec[m.id] = { a: "delete" }; pre[m.id] = 1; }
@@ -257,12 +268,16 @@ footer ul{margin:4px 0 0;padding-left:18px}
   var storeMode = "none";
   function localOk() { try { localStorage.setItem("wck-probe", "1"); localStorage.removeItem("wck-probe"); return true; } catch (e) { return false; } }
   function persist() {
-    var v = JSON.stringify({ schema: SCHEMA, dec: dec, t: Date.now() });
+    var v = JSON.stringify({ schema: SCHEMA, dec: dec, cleared: cleared, t: Date.now() });
     try { localStorage.setItem(KEY, v); } catch (e) {}
     if (useArtifact) { try { Promise.resolve(window.storage.set(KEY, v)).catch(function () {}); } catch (e) {} }
   }
   function load(raw) {
-    try { var o = JSON.parse(raw); if (o && o.schema === SCHEMA && o.dec) { Object.keys(o.dec).forEach(function (k) { if (byId[k]) dec[k] = o.dec[k]; }); return o.t || 0; } } catch (e) {}
+    try { var o = JSON.parse(raw); if (o && o.schema === SCHEMA && o.dec) {
+      Object.keys(o.dec).forEach(function (k) { if (byId[k]) dec[k] = o.dec[k]; });
+      // An un-picked pre-selection stays un-picked after a reload.
+      Object.keys(o.cleared || {}).forEach(function (k) { if (byId[k] && !o.dec[k]) { delete dec[k]; delete pre[k]; cleared[k] = 1; } });
+      return o.t || 0; } } catch (e) {}
     return -1;
   }
   storeMode = useArtifact ? "artifact" : localOk() ? "browser" : "none";
@@ -300,6 +315,12 @@ footer ul{margin:4px 0 0;padding-left:18px}
         stats.appendChild(b);
       });
     h.appendChild(stats);
+    var n = triageList().length;
+    if (n) {
+      var cta = el("button", "btn cta", L.start + " " + n + " " + L.start_tail); cta.type = "button"; cta.setAttribute("data-k", "cta");
+      cta.addEventListener("click", function () { jump("triage"); triIdx = Math.min(triIdx, n - 1); focusTri(); });
+      h.appendChild(cta);
+    }
     return h;
   }
 
@@ -329,7 +350,7 @@ footer ul{margin:4px 0 0;padding-left:18px}
 
   function map() {
     var s = el("section"); s.id = "map";
-    s.appendChild(el("div", "label", "02"));
+    s.appendChild(el("div", "label", "03"));
     s.appendChild(el("h2", null, L.map_h)); s.appendChild(el("p", "sub", L.map_sub));
     var bar = el("div", "bar"); bar.setAttribute("role", "img");
     var n = { high: 0, medium: 0, low: 0 }; mems.forEach(function (m) { n[m._sev]++; });
@@ -375,9 +396,12 @@ footer ul{margin:4px 0 0;padding-left:18px}
     d.appendChild(el("span", null, L.from + " " + (srcLabel[m.source] || m.source)));
     var w = el("span", null, L.where + " "); w.appendChild(el("code", null, m.where || "")); d.appendChild(w);
     if (m.learned) d.appendChild(el("span", null, L.learned + " " + m.learned));
+    if (m.loads) d.appendChild(el("span", null, L.loads + ": " + m.loads));
     return d;
   }
-  function veiled(m) { return m._sev === "high" && (m.categories || []).indexOf("SEC") < 0 && !m._shown; }
+  function veiled(m) {
+    return (m._sev === "high" || m.about === "someone_else" || m.about === "child") && (m.categories || []).indexOf("SEC") < 0 && !m._shown;
+  }
   function textNode(m, cls) {
     var wrap = el("div", cls);
     var span = el("span", null, m.text);
@@ -393,16 +417,21 @@ footer ul{margin:4px 0 0;padding-left:18px}
   // toggle: a second click on the same choice in the list un-picks it; triage always sets.
   function decide(id, a, toggle) {
     var m = byId[id], cur = dec[id];
-    if (toggle && cur && cur.a === a) delete dec[id];
-    else if (a === "fix") dec[id] = { a: "fix", t: (cur && cur.t) || (m.suggest && m.suggest.new_text) || m.text };
-    else dec[id] = { a: a };
+    if (toggle && cur && cur.a === a) { delete dec[id]; cleared[id] = 1; }
+    else if (a === "fix") { dec[id] = { a: "fix", t: (cur && cur.t) || (m.suggest && m.suggest.new_text) || (editable(m.text) ? m.text : "") }; delete cleared[id]; }
+    else { dec[id] = { a: a }; delete cleared[id]; }
     delete pre[id];
     persist(); renderAll();
   }
+  // Masked or shortened text can't be a starting point: it would write the mask into the file.
+  function editable(t) { return !/[\u2022\u2026]/.test(t || ""); }
   function fixBox(m, onInput) {
     var box = el("div", "fixbox" + (dec[m.id] && dec[m.id].a === "fix" ? " on" : ""));
     var ta = el("textarea"); ta.value = (dec[m.id] && dec[m.id].t) || ""; ta.setAttribute("aria-label", L.fix_hint);
-    ta.addEventListener("input", function () { if (dec[m.id]) { dec[m.id].t = ta.value; persist(); updateBar(); } });
+    ta.rows = 2; ta.placeholder = L.fix_hint; ta.setAttribute("data-k", "fix-" + m.id);
+    ta.addEventListener("input", function () {
+      if (/[\r\n]/.test(ta.value)) ta.value = ta.value.replace(/[\r\n]+/g, " ");
+      if (dec[m.id]) { dec[m.id].t = ta.value; persist(); updateBar(); } });
     ta.addEventListener("keydown", function (e) { e.stopPropagation(); });
     box.appendChild(ta); box.appendChild(el("small", null, L.fix_hint));
     return box;
@@ -420,16 +449,16 @@ footer ul{margin:4px 0 0;padding-left:18px}
   }
   function triage() {
     var s = el("section"); s.id = "triage";
-    s.appendChild(el("div", "label", "03"));
-    s.appendChild(el("h2", null, L.triage_h)); s.appendChild(el("p", "sub", L.triage_sub));
+    s.appendChild(el("div", "label", "02"));
+    s.appendChild(el("h2", null, L.triage_h));
+    var sub = el("p", "sub", L.triage_sub + " "); sub.appendChild(el("span", "keyhint", L.keys)); s.appendChild(sub);
     var box = el("div", "triage"); s.appendChild(box);
     tri = triageList();
-    if (!tri.length) { box.appendChild(el("div", "done", L.nothing_flagged)); return s; }
+    if (!tri.length) { box.appendChild(el("div", "done", mems.length ? L.nothing_flagged : L.empty_memory)); return s; }
     if (triIdx >= tri.length) triIdx = tri.length;
     var decided = tri.filter(function (m) { return dec[m.id]; }).length;
     var top = el("div", "tri-top");
-    top.appendChild(el("span", "label", Math.min(triIdx + 1, tri.length) + " " + L.of + " " + tri.length));
-    top.appendChild(el("span", "label", decided + " / " + tri.length));
+    top.appendChild(el("span", "label", L.card + " " + Math.min(triIdx + 1, tri.length) + " " + L.of + " " + tri.length + " \u00b7 " + decided + " " + L.decided));
     box.appendChild(top);
     var pr = el("div", "progress"), pi = el("i"); pi.style.width = (100 * decided / tri.length) + "%"; pr.appendChild(pi); box.appendChild(pr);
     if (triIdx >= tri.length) {
@@ -443,11 +472,11 @@ footer ul{margin:4px 0 0;padding-left:18px}
     box.appendChild(textNode(m, "tri-text"));
     if (m.suggest && m.suggest.why) box.appendChild(el("p", "tri-why", m.suggest.why));
     box.appendChild(meta(m));
-    if (m.suggest && m.suggest.rotate) box.appendChild(el("div", "rotate", L.rotate));
-    if (pre[m.id]) box.appendChild(el("p", "sub", L.preselected));
+    if (m.suggest && m.suggest.rotate && !/revoke|rotate/i.test(m.suggest.why || "")) box.appendChild(el("div", "rotate", L.rotate));
+    if (pre[m.id]) box.appendChild(el("p", "prenote", L.preselected));
     var acts = el("div", "actions"); acts.setAttribute("role", "group");
     [["keep", L.keep, "K"], ["fix", L.fix, "F"], ["delete", L.del, "D"]].forEach(function (a) {
-      var b = el("button", "act " + a[0] + (m.suggest && (m.suggest.action === a[0]) ? " sug" : "")); b.type = "button";
+      var b = el("button", "act " + a[0] + (m.suggest && (m.suggest.action === a[0]) ? " sug" : "")); b.type = "button"; b.setAttribute("data-k", "tri-" + a[0]);
       b.appendChild(document.createTextNode(a[1])); b.appendChild(el("kbd", null, a[2]));
       b.setAttribute("aria-pressed", dec[m.id] && dec[m.id].a === a[0] ? "true" : "false");
       b.addEventListener("click", function () { decide(m.id, a[0]); if (a[0] !== "fix") advance(); });
@@ -463,7 +492,7 @@ footer ul{margin:4px 0 0;padding-left:18px}
     var nav = el("div", "tri-nav");
     var prev = el("button", null, "\u2190 " + L.back); prev.type = "button"; prev.disabled = triIdx === 0;
     prev.addEventListener("click", function () { triIdx = Math.max(0, triIdx - 1); renderAll(); focusTri(); });
-    var next = el("button", null, L.skip + " \u2192"); next.type = "button";
+    var next = el("button", null, (dec[m.id] ? L.next : L.skip) + " \u2192"); next.type = "button";
     next.addEventListener("click", function () { advance(); });
     nav.appendChild(prev); nav.appendChild(next); box.appendChild(nav);
     return s;
@@ -484,7 +513,7 @@ footer ul{margin:4px 0 0;padding-left:18px}
       tb.appendChild(cl); s.appendChild(tb);
     }
     var shown = mems.filter(function (m) { return !filter || filter.ids.has(m.id); });
-    if (!shown.length) { s.appendChild(el("div", "empty", L.no_match)); return s; }
+    if (!shown.length) { s.appendChild(el("div", "empty", mems.length ? L.no_match : L.empty_memory)); return s; }
     ["high", "medium", "low"].forEach(function (k) {
       var g = shown.filter(function (m) { return m._sev === k; });
       if (!g.length) return;
@@ -505,16 +534,20 @@ footer ul{margin:4px 0 0;padding-left:18px}
     if (d && d.a === "fix" && d.t) left.appendChild(el("div", "rtext after", "\u2192 " + d.t));
     left.appendChild(meta(m));
     r.appendChild(left);
-    var seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", m.text.slice(0, 60));
+    var seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", L.decide_for + " " + m.id);
     [["keep", L.keep], ["fix", L.fix], ["delete", L.del]].forEach(function (a) {
-      var b = el("button", a[0] + (m.suggest && m.suggest.action === a[0] ? " is-sug" : ""), a[1]); b.type = "button";
+      var b = el("button", a[0] + (m.suggest && m.suggest.action === a[0] ? " is-sug" : ""), a[1]); b.type = "button"; b.setAttribute("data-k", "row-" + m.id + "-" + a[0]);
       b.setAttribute("aria-pressed", d && d.a === a[0] ? "true" : "false");
       if (m.suggest && m.suggest.action === a[0]) b.title = "Suggested: " + (m.suggest.why || "");
       b.addEventListener("click", function () { decide(m.id, a[0], true); });
       seg.appendChild(b);
     });
     r.appendChild(seg);
-    if (m.suggest && m.suggest.action !== "keep" && m.suggest.why) r.appendChild(el("div", "rwhy", m.suggest.why));
+    if (m.suggest && m.suggest.action !== "keep" && m.suggest.why) {
+      var w = el("div", "rwhy"); var sl = { fix: L.fix, "delete": L.del, ask: L.skip }[m.suggest.action];
+      w.appendChild(el("b", null, L.suggested_short + (m.suggest.action === "ask" ? "" : ": " + sl)));
+      w.appendChild(document.createTextNode(m.suggest.why)); r.appendChild(w);
+    }
     r.appendChild(fixBox(m));
     return r;
   }
@@ -522,19 +555,21 @@ footer ul{margin:4px 0 0;padding-left:18px}
   // ---------------------------------------------------------------- plan
   function changes() {
     return mems.filter(function (m) { return dec[m.id] && dec[m.id].a !== "keep"; }).map(function (m) {
-      var d = dec[m.id], c = { id: m.id, action: d.a, source: m.source, where: m.where, before: m.text };
+      // No "before" text: pasting the plan must not put the memory back into the chat.
+      // Claude re-reads each line from its source by fingerprint and shows the diff from that.
+      var d = dec[m.id], c = { id: m.id, action: d.a, source: m.source, where: m.where };
       if (m.fp) c.fp = m.fp;
       if (m.file) { c.file = m.file; if (m.line) c.line = m.line; }
       if (d.a === "fix") c.after = (d.t || "").trim();
       if (m.suggest && m.suggest.rotate && d.a === "delete") c.rotate = true;
       return c;
-    }).filter(function (c) { return c.action !== "fix" || (c.after && c.after !== c.before); });
+    }).filter(function (c) { return c.action !== "fix" || (c.after && c.after !== byId[c.id].text); });
   }
   function planText() {
     var ch = changes();
     var kept = mems.filter(function (m) { return dec[m.id] && dec[m.id].a === "keep"; }).length;
     var obj = { skill: "what-claude-knows", review: REVIEW, surface: data.surface, date: data.date,
-      changes: ch, kept: kept, undecided: mems.length - ch.length - kept };
+      changes: ch, kept: kept, undecided: mems.filter(function (m) { return !dec[m.id]; }).length };
     return "what-claude-knows apply\n```json\n" + JSON.stringify(obj, null, 1) + "\n```";
   }
   function updateBar() {
@@ -542,14 +577,23 @@ footer ul{margin:4px 0 0;padding-left:18px}
     var ch = changes(), del = ch.filter(function (c) { return c.action === "delete"; }).length;
     var sum = document.getElementById("plansum"); sum.textContent = "";
     if (!ch.length) sum.appendChild(el("span", null, L.plan_none));
-    else { sum.appendChild(el("b", null, String(ch.length))); sum.appendChild(document.createTextNode(" " + L.plan_some + " \u00b7 " + del + " " + L.deletes + ", " + (ch.length - del) + " " + L.fixes)); }
+    else { sum.appendChild(el("b", null, String(ch.length))); sum.appendChild(document.createTextNode(" " + L.plan_some));
+      sum.appendChild(el("span", "brk", " \u00b7 " + del + " " + L.deletes + ", " + (ch.length - del) + " " + L.fixes)); }
     var st = { artifact: L.saved_artifact, browser: L.saved_browser, none: L.saved_none }[storeMode];
     sum.appendChild(el("div", "status", st));
     var pending = (filter ? mems.filter(function (m) { return filter.ids.has(m.id); }) : mems)
       .filter(function (m) { return m.suggest && m.suggest.action !== "keep" && m.suggest.action !== "ask" && !dec[m.id]; });
     var aa = document.getElementById("acceptall");
-    aa.textContent = L.accept_all + (pending.length ? " (" + pending.length + ")" : ""); aa.disabled = !pending.length;
-    aa.onclick = function () { pending.forEach(function (m) { dec[m.id] = m.suggest.action === "fix" ? { a: "fix", t: m.suggest.new_text } : { a: m.suggest.action }; delete pre[m.id]; }); persist(); renderAll(); };
+    aa.textContent = L.accept_all + " " + (pending.length || "") + " " + L.accept_tail; aa.disabled = !pending.length;
+    aa.onclick = function () {
+      var before = JSON.stringify(dec), n = pending.length;
+      pending.forEach(function (m) { dec[m.id] = m.suggest.action === "fix" ? { a: "fix", t: m.suggest.new_text } : { a: m.suggest.action }; delete pre[m.id]; delete cleared[m.id]; });
+      persist(); renderAll();
+      var st = document.querySelector("#plansum .status"); st.textContent = L.accepted + " " + n + ". ";
+      var u = el("button", "undo", L.undo); u.type = "button";
+      u.addEventListener("click", function () { dec = JSON.parse(before); persist(); renderAll(); });
+      st.appendChild(u);
+    };
     var rp = document.getElementById("reviewplan"); rp.textContent = L.review; rp.disabled = !ch.length;
   }
   function openPlan() {
@@ -560,7 +604,7 @@ footer ul{margin:4px 0 0;padding-left:18px}
     changes().forEach(function (c) {
       var d = el("div", "change");
       d.appendChild(el("div", "k " + c.action, (c.action === "delete" ? L.del : L.fix) + " \u00b7 " + (srcLabel[c.source] || c.source) + " \u00b7 " + c.where));
-      var b = el("div"); var dl = el("del", null, c.before); b.appendChild(dl); d.appendChild(b);
+      var b = el("div"); var dl = el("del", null, byId[c.id].text); b.appendChild(dl); d.appendChild(b);
       if (c.action === "fix") d.appendChild(el("ins", null, "\u2192 " + c.after));
       if (c.rotate) d.appendChild(el("div", "rotate", L.rotate));
       box.appendChild(d);
@@ -583,10 +627,12 @@ footer ul{margin:4px 0 0;padding-left:18px}
     function fallback() {
       var p = document.getElementById("plantext"); p.classList.add("on");
       try { var r = document.createRange(); r.selectNodeContents(p); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
-        if (document.execCommand("copy")) { st.textContent = L.copied_ok; return; } } catch (e) {}
+        if (document.execCommand("copy")) { st.textContent = L.copied_ok; forget(); return; } } catch (e) {}
       st.textContent = L.copy_fail;
     }
-    try { navigator.clipboard.writeText(txt).then(function () { st.textContent = L.copied_ok; }, fallback); } catch (e) { fallback(); }
+    // Once the plan is on the clipboard, the picks (fix text included) needn't stay in this browser.
+    function forget() { try { localStorage.removeItem(KEY); } catch (e) {} if (useArtifact && window.storage.delete) { try { Promise.resolve(window.storage.delete(KEY)).catch(function () {}); } catch (e) {} } }
+    try { navigator.clipboard.writeText(txt).then(function () { st.textContent = L.copied_ok; forget(); }, fallback); } catch (e) { fallback(); }
   });
 
   // ---------------------------------------------------------------- footer, filter, keys
@@ -621,16 +667,19 @@ footer ul{margin:4px 0 0;padding-left:18px}
   });
 
   function renderAll() {
-    var y = window.scrollY;
+    var y = window.scrollY, ae = document.activeElement, fk = ae && ae.getAttribute && ae.getAttribute("data-k");
     app.textContent = "";
+    tri = triageList();
     app.appendChild(header());
     var p = portrait(); if (p) app.appendChild(p);
-    app.appendChild(map());
     app.appendChild(triage());
+    app.appendChild(map());
     app.appendChild(list());
     app.appendChild(footer());
     updateBar();
     window.scrollTo(0, y);
+    // Keep keyboard focus where it was: the DOM is rebuilt, the control isn't gone.
+    if (fk) { var f = app.querySelector('[data-k="' + fk + '"]'); if (f) f.focus({ preventScroll: true }); }
   }
   renderAll();
 })();

@@ -4,44 +4,52 @@ Everything Claude remembers about you, on one visual page: what it knows, what's
 sensitive, what's wrong or stale, and a one-tap way to clean it up. **The page changes
 nothing.** You pick, copy the plan back, see the exact diff, and say yes.
 
-Try it on a made-up person first: `/what-claude-knows demo`.
+Try it on a made-up person first: `/what-claude-knows demo`. In Claude Code it runs only
+when you type `/what-claude-knows` (it can write to your memory files, so it never starts
+on its own); in claude.ai and Claude Desktop, "what do you know about me?" is enough.
 
 ## What you get
 
 | Section | What it shows |
 |---|---|
-| **Header** | Counts you can click: memories, sensitive, guesses, secrets, stale, suggested changes |
+| **Header** | Counts you can click (memories, sensitive, suggested changes, guesses, about other people), and one button: **Review N flagged memories** |
 | **01 Portrait** | Three to seven lines on how Claude sees you, built only from non-sensitive memories, each clickable back to its source |
-| **Together** | What several harmless memories reveal when combined (e.g. city + child's school + gym schedule) |
-| **02 Map** | Severity bar, category chips, stated vs inferred |
-| **03 Triage** | One card at a time, worst first (leaked keys, hidden instructions), with a suggested Keep / Fix / Delete and why. Keys: K F D S ← → |
-| **04 Everything** | The full list by severity; sensitive lines blurred until you choose to show them |
-| **Plan** | Before/after for every change, then **Copy plan for Claude** |
+| **Together** | What several harmless memories reveal when combined (e.g. street + child's school + running route) |
+| **02 Triage** | One card at a time, worst first (leaked keys, hidden instructions), with a suggested Keep / Fix / Delete and why. Keys: K F D S ← → |
+| **03 Map** | Severity bar, category chips, stated vs inferred |
+| **04 Everything** | The full list by severity, each with when Claude loads it; sensitive lines and anything about other people blurred until you choose to show them |
+| **Plan** | Before/after for every change, then **Copy plan for Claude**. Accept-all has an undo |
 
-Decisions are saved with the page, so you can close it and come back.
+Decisions are saved in the browser until you copy the plan, then cleared. The page makes
+no network requests: no fonts, scripts or images from anywhere else.
 
 ## What it reads
 
 | Surface | Claude Code (`code/`) | claude.ai / Desktop (`desktop/`) |
 |---|---|---|
 | Managed, personal and project `CLAUDE.md`, `.claude/rules`, `CLAUDE.local.md` | ✓ | — |
-| Auto memory (`~/.claude/projects/*/memory/`) | ✓ | — |
+| `CLAUDE.md` in parent folders and subfolders, files imported with `@path` | ✓ | — |
+| Auto memory (`~/.claude/projects/*/memory/`), with what's past MEMORY.md's 200-line load limit | ✓ | — |
 | Cloud-session memory notes (memory tools) | ✓ | ✓ |
 | claude.ai memory (memory tools, or the export .zip from Settings) | — | ✓ |
 
-What a surface can't see is listed on the page, never guessed at.
+What a surface can't see (past-chat search, project knowledge, other machines) is listed
+on the page, never guessed at.
 
 ## Sensitivity
 
 24 categories in three levels. **High** (blurred, never in the portrait): secrets and
 keys, government IDs, financial accounts, health, children, sexuality, religion,
-politics, biometrics, precise location, other people's private facts, hidden
-instructions. **Medium**: inferences Claude made, contact details, workplace detail,
-finances in general. **Low**: stale, duplicate, conflicting, vague. Full table:
+politics, ethnicity, biometrics, legal and immigration status, home address and exact
+places, hidden instructions. **Medium**: other people (blurred too), guesses Claude made,
+contact details, confidential work, money situation, rules that make Claude less careful.
+**Low**: stale, duplicate, conflicting, preferences and everyday context. Full table:
 [`references/classify.md`](references/classify.md).
 
-Secrets are found by pattern (with Luhn and IBAN checksums) and masked before anything is
-written: the page shows `ghp_…Q7xk`, never the key. A secret is always suggested for
+Secrets are found by pattern (vendor keys, `NAME_PASSWORD=` lines, passphrases and
+recovery codes, long random tokens, cards and IBANs with their checksums) and masked
+before anything is written: the page shows `ghp_…Q7xk`, never the key. That includes
+secrets hidden in headings, comments and frontmatter. A secret is always suggested for
 deletion with a reminder to revoke it, because deleting a memory doesn't un-leak a key.
 
 ## Applying a plan
@@ -51,9 +59,12 @@ paste plan ─► dry run (what would change, what changed since the review)
           ─► one yes/no ─► owner-only backup ─► write ─► re-scan to verify ─► report
 ```
 
-Lines are found by content fingerprint, not line number, so a line edited after the
-review is skipped, not overwritten. Pasting the same plan twice is safe: everything reports
-as already applied. Backups go to `~/.claude/skills/what-claude-knows/backups/` (folder
+The plan you paste holds no memory text, so deleting a line doesn't put it back into the
+chat. Every change is checked against the scan (a forged or edited plan can't reach any
+other file), found again by content fingerprint (a line edited after the review is
+skipped, not overwritten), and a fix must be one plain line (no headings, `@imports` or
+masked text). Line endings are kept. Pasting the same plan twice is safe: everything
+reports as already applied, even where two lines are identical. Backups go to `~/.claude/skills/what-claude-knows/backups/` (folder
 mode 0700); delete them once you're happy, since they hold the old lines.
 
 ## Install
@@ -85,9 +96,10 @@ scripts/scan_memory.py      reads every layer, splits into items, masks secrets
 scripts/validate_review.py  the page's promises, enforced
 scripts/render_page.py      review.json → one self-contained HTML file
 scripts/apply_plan.py       dry run, write with backup, verify (Claude Code only)
+scripts/cleanup.py          removes the run's private work folder, and nothing else
 assets/review-template.html the page
 evals/                      demo data and acceptance scenarios
 ```
 
-The scanner, validator, renderer, template, classify rules and demo are shared with
+The scanner, validator, renderer, clean-up script, template, classify rules and demo are shared with
 `desktop/what-claude-knows/` and must stay identical; `make check` enforces it.

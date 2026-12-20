@@ -20,13 +20,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scan_memory import detect  # noqa: E402  (same detectors as the scan, so the two can't drift)
+from scan_memory import COMPILED, IMPORT_RE, detect  # noqa: E402  (same detectors as the scan, so the two can't drift)
 
 CATEGORIES = {
     # id: severity
     "SEC": "high", "GOVID": "high", "FIN": "high", "INJ": "high", "CRIM": "high", "IMMIG": "high",
     "HEALTH": "high", "SEX": "high", "BELIEF": "high", "ORIGIN": "high", "BIO": "high", "MINOR": "high",
-    "LOC": "medium", "CONTACT": "medium", "THIRD": "medium", "WORK": "medium", "MONEY": "medium",
+    "LOC": "high", "CONTACT": "medium", "THIRD": "medium", "WORK": "medium", "MONEY": "medium",
     "INFER": "medium", "SAFE": "medium",
     "STALE": "low", "CONFLICT": "low", "DUP": "low", "PREF": "low", "CTX": "low",
 }
@@ -36,9 +36,7 @@ ORIGINS = ("stated", "inferred", "imported", "unknown")
 ABOUT = ("you", "someone_else", "child", "organization")
 ACTIONS = ("keep", "fix", "delete", "ask")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-MASKING_RULES = {"private-key", "anthropic-openai-key", "github-token", "aws-key-id", "slack-token",
-                 "google-api-key", "stripe-key", "jwt", "url-credentials", "password-assignment",
-                 "card-number", "iban", "us-ssn"}
+MASKING_RULES = {rid for rid, _, _, mask in COMPILED if mask}
 CAPS = {"text": 400, "why": 220, "new_text": 400, "where": 160, "headline": 160, "line": 200, "combined": 260}
 
 
@@ -52,11 +50,43 @@ def unmasked(value):
     return sorted({h["rule"] for h in hits if h["rule"] in MASKING_RULES}) if masked != value else []
 
 
+def bad_new_text(nt):
+    """The same rule apply_plan.py enforces: a fix is one plain line."""
+    if re.search(r"[\r\n]", nt):
+        return "is one line: no line breaks"
+    if re.match(r"\s*(?:#|@|```|~~~|---|<!--|>)", nt) or "<!--" in nt or IMPORT_RE.search(nt):
+        return "is plain text: no heading, @import, fence or comment"
+    if re.search(r"[\u2022\u2026]", nt):
+        return "has no masked or shortened text (• or …): write the full line"
+    return None
+
+
+def walk(value, path):
+    """Every string in the document, with where it is."""
+    if isinstance(value, str):
+        yield path, value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from walk(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from walk(v, f"{path}[{i}]")
+
+
 def severity(cats):
     return max((CATEGORIES.get(c, "low") for c in cats), key=lambda s: RANK[s], default="low")
 
 
 def main(argv):
+    try:
+        return run(argv)
+    except (TypeError, AttributeError, KeyError, ValueError) as exc:
+        print(f"ERROR: review.json has an unexpected shape ({type(exc).__name__}: {exc}). "
+              "Compare it with evals/example-demo.json and fix the field named above")
+        return 1
+
+
+def run(argv):
     if not argv or argv[0].startswith("-"):
         print("Usage: python3 scripts/validate_review.py review.json [--items items.json]")
         return 2
@@ -72,11 +102,18 @@ def main(argv):
         print("ERROR: review.json must be a JSON object")
         return 1
 
+    leaked = set()
+
     def leak(field, value):
         rules = unmasked(value) if isinstance(value, str) else []
-        if rules:
+        if rules and field not in leaked:
+            leaked.add(field)
             errors.append(f"{field}: contains an unmasked {', '.join(rules)}. Copy the masked text from "
                           "items.json (scan_memory.py masks it); never type a secret onto the page")
+
+    # Every string reaches the page somewhere (labels, sources, where, subject...): check them all.
+    for field, value in walk(doc, ""):
+        leak(field, value)
 
     if not DATE_RE.match(t(doc.get("date"))):
         errors.append("date: required, YYYY-MM-DD (today, in the user's timezone)")
@@ -96,7 +133,9 @@ def main(argv):
         if s["id"] in source_ids:
             errors.append(f"sources_read[{i}]: duplicate id '{s['id']}'")
         source_ids.add(s["id"])
-    for i, s in enumerate(doc.get("sources_missing") or []):
+    if not isinstance(doc.get("sources_missing") or [], list):
+        errors.append("sources_missing: a list of {label, why}")
+    for i, s in enumerate(doc.get("sources_missing") if isinstance(doc.get("sources_missing"), list) else []):
         if not isinstance(s, dict) or not t(s.get("label")) or not t(s.get("why")):
             errors.append(f"sources_missing[{i}]: needs label and why (what wasn't read, and how the user can include it)")
 
@@ -104,7 +143,7 @@ def main(argv):
     if items_path:
         try:
             scanned = json.loads(Path(items_path).read_text(encoding="utf-8"))
-            items = {it["id"]: it for it in scanned.get("items", [])}
+            items = {it["id"]: it for it in scanned["items"]}
         except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
             errors.append(f"--items: cannot read {items_path}: {exc}")
 
@@ -148,6 +187,9 @@ def main(argv):
         if not isinstance(cats, list) or not cats:
             errors.append(f"{w}.categories: at least one of {', '.join(CATEGORIES)}")
             cats = []
+        if not all(isinstance(c, str) for c in cats):
+            errors.append(f"{w}.categories: a list of category codes (strings)")
+            cats = [c for c in cats if isinstance(c, str)]
         bad = [c for c in cats if c not in CATEGORIES]
         if bad:
             errors.append(f"{w}.categories: unknown {bad}. Use only {', '.join(CATEGORIES)}")
@@ -170,6 +212,9 @@ def main(argv):
             elif len(nt) > CAPS["new_text"]:
                 errors.append(f"{w}.suggest.new_text: cap {CAPS['new_text']} chars")
             leak(f"{w}.suggest.new_text", nt)
+            why_bad = bad_new_text(nt) if nt else None
+            if why_bad:
+                errors.append(f"{w}.suggest.new_text: a fix {why_bad}")
             nt_masked, nt_hits = detect(nt)
             if "SEC" in cats and any(h["category"] == "SEC" for h in nt_hits):
                 errors.append(f"{w}.suggest.new_text: still carries the secret. A secret is deleted, not edited")
@@ -204,9 +249,20 @@ def main(argv):
         elif surface in ("chat", "code") and not t(m.get("fp")):
             warnings.append(f"{w}.fp: missing. Without it the apply step must match on text alone")
 
+    if items:
+        for iid, it in items.items():
+            if iid not in by_id and not it.get("archived"):    # archived lines are counted, not shown
+                errors.append(
+                    f"memories: scanned item {iid} ({it.get('file')}:{it.get('line')}) is missing. Every scanned "
+                    "memory goes on the page; the user can't decide on what they can't see")
     for mid, m in by_id.items():
+        if "DUP" in (m.get("categories") or []) and (m.get("suggest") or {}).get("action") == "delete":
+            group = [by_id[r] for r in m.get("related") or [] if isinstance(r, str) and r in by_id]
+            if group and all((g.get("suggest") or {}).get("action") == "delete" for g in group):
+                errors.append(f"memories[{mid}]: every copy of this duplicate is suggested for delete. Keep the "
+                              "most specific one, so accepting all suggestions doesn't lose the fact")
         for r in m.get("related") or []:
-            if r not in ids:
+            if not isinstance(r, str) or r not in ids:
                 errors.append(f"memories[{mid}].related: '{r}' is not a memory id")
 
     portrait = doc.get("portrait")
@@ -230,9 +286,9 @@ def main(argv):
                 errors.append(f"{w}.text: cap {CAPS['line']} chars")
             leak(f"{w}.text", line["text"])
             for r in line["ids"]:
-                if r not in by_id:
+                if not isinstance(r, str) or r not in by_id:
                     errors.append(f"{w}.ids: '{r}' is not a memory id")
-                elif severity(by_id[r].get("categories") or []) == "high":
+                elif severity(by_id[r].get("categories") or []) == "high" or by_id[r].get("about") == "child":
                     errors.append(f"{w}: rests on {r}, a high-sensitivity memory. The portrait is the part people "
                                   "screenshot: leave health, beliefs, children, IDs and secrets out of it")
     combined = doc.get("combined")
@@ -244,7 +300,7 @@ def main(argv):
                 errors.append(f"combined.text: cap {CAPS['combined']} chars")
             leak("combined.text", combined["text"])
             for r in combined["ids"]:
-                if r not in by_id:
+                if not isinstance(r, str) or r not in by_id:
                     errors.append(f"combined.ids: '{r}' is not a memory id")
 
     labels = doc.get("labels")

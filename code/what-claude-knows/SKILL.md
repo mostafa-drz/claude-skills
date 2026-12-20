@@ -16,11 +16,9 @@ allowed-tools:
   - AskUserQuestion
   - Read
   - Write
-  - Edit
   - Glob
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/*)
-  - Bash(mktemp -d *)
-  - Bash(rm -rf /tmp/what-claude-knows.*)
+  - Bash(mktemp -d /tmp/what-claude-knows.XXXXXX)
   - Bash(rm ~/.claude/skills/what-claude-knows/preferences.md)
 # Memory tools (memory_list, memory_read, memory_str_replace, memory_delete, or their
 # mcp__memory__* names in cloud sessions) can't be listed ahead: their server name varies.
@@ -69,9 +67,10 @@ Read `~/.claude/skills/<skill-name>/preferences.md` if it exists (format in
 `references/help.md`); it's missing on a first run, so show the one-line intro from there
 and carry on. What the user says now beats saved settings.
 
-Make a private folder for this run: `mktemp -d /tmp/what-claude-knows.XXXXXX`. Everything
-the run writes (`items.json`, `review.json`, `review.html`, `plan.txt`) goes there, and the
-folder is deleted at the end of [Apply](#5-apply), or when the user says they're done.
+Make a private folder for this run: `mktemp -d /tmp/what-claude-knows.XXXXXX` (mode 0700).
+Everything the run writes (`items.json`, `review.json`, `review.html`, `plan.txt`) goes
+there, and `scripts/cleanup.py "$WORK"` removes it at the end of [Apply](#5-apply), or when
+the user says they're done.
 Never write these files into a repository: they hold masked copies of personal memory.
 
 ## 1. Scan
@@ -81,9 +80,12 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/scan_memory.py --claude-code --project "$PWD
 ```
 
 Drop `--project` when the user said `--no-project` or the folder isn't a project; use the
-path they gave with `--project DIR`. This reads the managed, personal and project
-CLAUDE.md files, `.claude/rules`, `CLAUDE.local.md` and every project's auto memory under
-`~/.claude/projects/*/memory/`.
+path they gave with `--project DIR`. This reads what Claude Code loads: the managed,
+personal and project CLAUDE.md files, `.claude/rules`, `CLAUDE.local.md`, CLAUDE.md in
+parent folders and subfolders, files pulled in with `@path`, and every project's auto
+memory under `~/.claude/projects/*/memory/`. Each item says when it loads (every session,
+on demand, or not at all past line 200 of MEMORY.md). Secrets hidden in headings, comments
+or frontmatter become items too, so nothing risky is out of view.
 
 **Cloud sessions and memory tools.** If memory tools are available (`memory_list` /
 `memory_read`, or `mcp__memory__…`), list every note (every page), read each, and add
@@ -128,8 +130,8 @@ around one by changing a category to dodge it.
 python3 ${CLAUDE_SKILL_DIR}/scripts/render_page.py "$WORK/review.json" "$WORK/review.html"
 ```
 
-Give the user the path and offer to open it (macOS `open`, Linux `xdg-open`); in a cloud
-session, send the file to the user. Then close in **three lines at most**:
+Give the user the path to open in a browser (in a cloud session, send them the file).
+The page makes no network requests. Then close in **three lines at most**:
 1. the counts: memories, sensitive, suggested changes, and any secret found (say "a key"
    or "a password", never the value);
 2. what wasn't read (`sources_missing`) in a few words;
@@ -140,10 +142,11 @@ Then wait. Don't walk the list in chat, and don't change anything yet.
 ## 5. Apply
 
 Follow [`references/apply.md`](references/apply.md) exactly. In short: save the pasted
-block to `$WORK/plan.txt` → `apply_plan.py` dry run → show the diff and ask once (one
+block to `$WORK/plan.txt` → `apply_plan.py --items` dry run (it refuses anything that
+doesn't match the scan) → show the diff from the text found now and ask once (one
 `AskUserQuestion`: apply all / let me drop some / cancel) → `apply_plan.py --yes` for files,
-memory tools for notes → re-scan to verify every change landed → report, with the backup
-folder and a **revoke-and-replace** line for each secret → delete `$WORK`.
+memory tools for notes → `--verify` → report, with the backup folder and a
+**revoke-and-replace** line for each secret → `cleanup.py "$WORK"`.
 
 ## Honesty rules
 
