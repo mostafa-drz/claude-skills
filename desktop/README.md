@@ -128,6 +128,20 @@ Researches a topic systematically and produces a structured briefing with key fa
 
 ---
 
+### sort-liked-songs
+
+Sorts your Spotify Liked Songs into the playlists you already made. It finds the likes that aren't in any playlist yet, proposes a home for each from your own sorting (a playlist that already holds the artist) plus Claude's labelled judgment, and shows a review board. Nothing changes until you approve; songs stay liked.
+
+**When to use:** Liked Songs has grown into a pile and your playlists stay small.
+
+**Requires:** The Spotify connector. Code execution recommended.
+
+**Configurable:** Target and excluded playlists, songs per board, confidence thresholds, second playlist on or off.
+
+[View full skill](sort-liked-songs/SKILL.md)
+
+---
+
 ## Creating Your Own Desktop Skill
 
 Desktop skills use the same `SKILL.md` format as Claude Code skills, minus the Code-specific features:

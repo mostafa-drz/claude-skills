@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-20",
   "repo": "https://github.com/mostafa-drz/claude-skills",
   "skills": [
     {
@@ -839,6 +839,26 @@
       ],
       "url": "https://github.com/mostafa-drz/claude-skills/blob/main/desktop/research-assistant/SKILL.md",
       "sideEffects": false
+    },
+    {
+      "name": "sort-liked-songs",
+      "platform": "desktop",
+      "description": "Sorts your Spotify Liked Songs into the playlists you already made, using Claude's Spotify connector. Reads your newest likes, finds the ones not in any playlist yet, matches each to your own playlists by the artists you already sorted there (plus tempo and the playlist's theme), and shows a review board with a reason and confidence for every move. Nothing changes until you approve; songs stay liked, and undo works in the same chat. Use for \"sort my liked songs\", \"organize my likes into playlists\", \"where do my new likes go\", \"add liked songs to my playlists\" or \"clean up my Spotify likes\".",
+      "trigger": "Sorting or organizing Spotify Liked Songs into existing playlists, or asking where new liked songs belong.",
+      "tags": [
+        "spotify",
+        "music",
+        "playlists",
+        "liked-songs",
+        "organize",
+        "automation",
+        "connector",
+        "artifact",
+        "desktop"
+      ],
+      "icon": "https://raw.githubusercontent.com/mostafa-drz/claude-skills/main/desktop/sort-liked-songs/icon.svg",
+      "url": "https://github.com/mostafa-drz/claude-skills/blob/main/desktop/sort-liked-songs/SKILL.md",
+      "sideEffects": true
     },
     {
       "name": "take-care-of-my-plant",

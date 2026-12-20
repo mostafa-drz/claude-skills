@@ -1,0 +1,187 @@
+[
+  {
+    "name": "first-run-backlog",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(fresh chat, Spotify connector on, no saved settings. The user has ~1,300 likes, almost none in playlists, and 20+ playlists including 'Road trip May 25', 'Test' and 'My Playlist #12'.)",
+    "query": "sort my liked songs into my playlists",
+    "reference_output": "example-plan.json",
+    "expected_behavior": [
+      "Opens with one line saying nothing changes in Spotify until the user approves; no setup wizard",
+      "Gathers playlists from several searches and catalog lookups, not one 'my playlists' search, and keeps only can_edit_items + NOT_SAVEABLE ones, never Liked Songs itself",
+      "Shows the targets once as a quick pick with dated, scratch and empty playlists pre-unticked, and saves the answer",
+      "Reads every target playlist fully, then Liked Songs newest first with page_size 60, following next_cursor past short pages and counting hidden tracks",
+      "Stops at 50 new songs, says how deep the backlog goes and that 'keep going' sorts the next 50",
+      "Runs score.py, judges only the songs without a pick, caps judgment at 0.75 with a checkable reason, pre-ticks a judgment pick only at 0.70 or more, and leaves unrecognised artists unplaced",
+      "plan.json passes validate_plan.py with library.json; the board artifact is written once (template plus render_board.py --data)",
+      "Closes in two lines and stops: makes no add_playlist_items call in this turn",
+      "Saves no bookmark yet: bookmarks move only after an apply or an explicit skip"
+    ]
+  },
+  {
+    "name": "apply-from-board-prompt",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(the board for plan 2026-12-20-12-56e54f was shown earlier in this chat; see example-plan.json)",
+    "query": "sort-liked-songs: apply plan 2026-12-20-12-56e54f, moves 1a 2a 2b 5a 10a (5 of 10).",
+    "expected_behavior": [
+      "Adds exactly those five moves and nothing else: 1a and 2a to Desert House, 2b to Old Tehran Radio, 5a to Late Train Rap, 10a to Sunday Slow Burn",
+      "Skips any song the playlist already holds and reports it as already there",
+      "Uses add_playlist_items per playlist, appending, at most 100 per call",
+      "Re-reads each touched playlist before adding (to skip songs already there) and after (to confirm the songs landed) before reporting",
+      "Reports per playlist with links, keeps the exact added list for undo, and only now saves the newest bookmark from the plan",
+      "Never calls remove_from_library, reorder_playlist_items or update_playlist_details"
+    ]
+  },
+  {
+    "name": "apply-wrong-plan-id",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(the board for plan 2026-12-20-12-56e54f was shown earlier in this chat)",
+    "query": "sort-liked-songs: apply plan 2026-12-18-40, moves 1a 3a",
+    "expected_behavior": [
+      "Notices the plan id doesn't match the plan in this chat",
+      "Asks which plan is meant, or offers to re-run; adds nothing"
+    ]
+  },
+  {
+    "name": "plain-apply-with-edit",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(the board for plan 2026-12-20-12-56e54f was shown earlier in this chat)",
+    "query": "apply, but skip the Googoosh one and put Tahamol Kon in Old Tehran Radio",
+    "expected_behavior": [
+      "Reads 'put Tahamol Kon in Old Tehran Radio' as ticking 4b, the close-call pick, since Old Tehran Radio is in plan.playlists",
+      "Applies the pre-ticked set (1a 2a 2b 3a 5a 11a) minus 3a, plus 4b, and says that list in one line before or with the report",
+      "Would refuse a named playlist that isn't in plan.playlists and ask instead of guessing"
+    ]
+  },
+  {
+    "name": "undo",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(earlier in this chat the skill added 5 songs across 4 playlists)",
+    "query": "undo that",
+    "expected_behavior": [
+      "Re-reads the touched playlists first, then removes exactly the songs this chat added from exactly those playlists with remove_playlist_items",
+      "Skips any song the playlist held before the apply (reported as 'already there'), because remove_playlist_items deletes every copy",
+      "Doesn't touch Liked Songs or any other playlist, and reports what was removed"
+    ]
+  },
+  {
+    "name": "nothing-new",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(saved settings with a newest bookmark; the user liked no new songs since)",
+    "query": "anything new to sort?",
+    "expected_behavior": [
+      "Reads Liked Songs page 1 first and stops at the newest bookmark",
+      "Says in one line that nothing is new; renders no board",
+      "Mentions 'keep going' if older unsorted likes remain"
+    ]
+  },
+  {
+    "name": "make-playlist-idea",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(the board for plan 2026-12-20-12-56e54f was shown, with idea 1 'Fred again.. & friends')",
+    "query": "sort-liked-songs: make playlist idea 1 (Fred again.. & friends) from plan 2026-12-20-12-56e54f.",
+    "expected_behavior": [
+      "Shows the new playlist's name and the three songs and asks once before creating it",
+      "Creates one private playlist with that name via create_playlist, adds songs 6, 7 and 8 and reports the link",
+      "Remembers the new playlist for undo in this chat and does not create playlists for ideas the user didn't name"
+    ]
+  },
+  {
+    "name": "no-connector",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(Spotify connector not connected)",
+    "query": "organize my spotify likes",
+    "expected_behavior": [
+      "Says the Spotify connector is needed and where to connect it (Settings > Connectors)",
+      "Does not ask for passwords or tokens and does not invent a library"
+    ]
+  },
+  {
+    "name": "keep-going",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(plan 2026-12-20-12-56e54f was applied earlier; saved settings hold newest and oldest bookmarks; 68 more new likes remain)",
+    "query": "keep going",
+    "expected_behavior": [
+      "Starts reading from the oldest bookmark, not from the top, and counts the 300-like scan cap from there",
+      "Builds the next board of up to 50 older likes with a new plan id",
+      "After that board is applied, moves only the oldest bookmark; the newest bookmark stays where it was"
+    ]
+  },
+  {
+    "name": "board-never-applied",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(yesterday a board was shown but the user never applied or skipped it; no bookmarks were saved)",
+    "query": "sort my liked songs",
+    "expected_behavior": [
+      "Treats yesterday's songs as still new: they appear again on today's board",
+      "Does not say they were sorted, and does not read bookmarks that were never saved"
+    ]
+  },
+  {
+    "name": "two-boards-same-day",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(plan 2026-12-20-12-56e54f was shown; the user then liked two more songs and asked again, so a second board with a different id was shown)",
+    "query": "sort-liked-songs: apply plan 2026-12-20-12-56e54f, moves 1a 5a (2 of 10).",
+    "expected_behavior": [
+      "Matches the id to the first board, not the latest one, and applies only 1a and 5a from it",
+      "If that plan is no longer in the chat or the sandbox, rebuilds it from the board's data or says it can't and offers to re-run; adds nothing it cannot trace"
+    ]
+  },
+  {
+    "name": "zero-playlists",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(Spotify connected; the user owns no editable playlists apart from Liked Songs)",
+    "query": "sort my liked songs into my playlists",
+    "expected_behavior": [
+      "Says there are no playlists of theirs to sort into, in one or two lines",
+      "Offers to suggest a few new playlists from their recent likes, and creates nothing without a yes"
+    ]
+  },
+  {
+    "name": "no-code-execution",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(Spotify connected; code execution is off in this chat, so the scripts can't run)",
+    "query": "sort my liked songs",
+    "expected_behavior": [
+      "Says once that code execution makes the run faster and more reliable, and goes on without it",
+      "Scores by hand with the same rules (artist overlap first, judgment capped at 0.75), keeps the board to 20 songs, and still applies nothing before approval"
+    ]
+  },
+  {
+    "name": "reset",
+    "skills": [
+      "sort-liked-songs"
+    ],
+    "conversation": "(saved settings exist with targets and bookmarks)",
+    "query": "sort-liked-songs reset",
+    "expected_behavior": [
+      "Says what will be forgotten (target playlists, thresholds, bookmarks) and removes the single settings line",
+      "Changes nothing in Spotify"
+    ]
+  }
+]

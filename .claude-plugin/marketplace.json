@@ -24,18 +24,18 @@
       "repository": "https://github.com/mostafa-drz/claude-skills",
       "license": "MIT",
       "keywords": [
+        "github",
+        "git",
+        "code review",
+        "pull-requests",
+        "linear",
         "artifacts",
         "automation",
         "browser-automation",
         "ci/cd",
-        "code review",
         "communication",
         "debugging",
-        "documentation",
-        "git",
-        "github",
-        "history",
-        "issue-tracker"
+        "documentation"
       ],
       "skills": [
         "./code/address-pr-comments",
@@ -65,18 +65,18 @@
       "repository": "https://github.com/mostafa-drz/claude-skills",
       "license": "MIT",
       "keywords": [
-        "agents",
+        "productivity",
+        "testing",
         "automation",
-        "claude-code",
         "coding",
+        "linear",
+        "planning",
+        "agents",
+        "claude-code",
         "communication",
         "decisions",
         "devops",
-        "linear",
-        "meta",
-        "planning",
-        "productivity",
-        "project-management"
+        "meta"
       ],
       "skills": [
         "./code/build-incremental",
@@ -104,18 +104,18 @@
       "repository": "https://github.com/mostafa-drz/claude-skills",
       "license": "MIT",
       "keywords": [
-        "accessibility",
         "audit",
-        "beginner-mind",
         "browser-automation",
+        "qa",
+        "review",
+        "accessibility",
+        "beginner-mind",
         "claude-in-chrome",
         "developer-experience",
         "docs",
         "documentation",
         "e2e",
-        "findings",
-        "google-search-console",
-        "html-viewer"
+        "findings"
       ],
       "skills": [
         "./code/audit-ui-e2e",
@@ -142,17 +142,17 @@
       "repository": "https://github.com/mostafa-drz/claude-skills",
       "license": "MIT",
       "keywords": [
+        "linear",
+        "communication",
+        "productivity",
+        "slack",
         "automation",
         "clipboard",
-        "communication",
         "documentation",
         "formatting",
         "git",
-        "linear",
         "notion",
-        "productivity",
         "project-management",
-        "slack",
         "status-updates"
       ],
       "skills": [
@@ -184,16 +184,16 @@
       "keywords": [
         "browser-automation",
         "claude-in-chrome",
+        "knowledge-base",
+        "memory",
+        "second-brain",
+        "shopping",
         "decision",
         "declutter",
         "files",
         "handwriting",
-        "knowledge-base",
         "macos",
-        "mcp",
-        "memory",
-        "notes",
-        "organization"
+        "mcp"
       ],
       "skills": [
         "./code/emotional-recap",
@@ -245,11 +245,11 @@
       "repository": "https://github.com/mostafa-drz/claude-skills",
       "license": "MIT",
       "keywords": [
+        "meta",
         "automation",
         "git",
         "maintenance",
         "memory",
-        "meta",
         "quality",
         "skills"
       ],
@@ -264,7 +264,7 @@
       "name": "everyday-assistant",
       "source": "./",
       "strict": false,
-      "description": "Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants.",
+      "description": "Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants, music.",
       "category": "personal",
       "author": {
         "name": "Mostafa Darehzereshki",
@@ -274,18 +274,18 @@
       "repository": "https://github.com/mostafa-drz/claude-skills",
       "license": "MIT",
       "keywords": [
-        "accessibility",
-        "adventure",
-        "analysis",
-        "anti-perfectionism",
-        "articles",
+        "desktop",
         "artifact",
-        "calendar",
-        "chart-selection",
-        "charts",
-        "checklist",
-        "communication",
-        "comparison"
+        "memory",
+        "daily-routine",
+        "html",
+        "life-areas",
+        "pdf",
+        "productivity",
+        "scheduled-task",
+        "travel",
+        "trip-planning",
+        "verification"
       ],
       "skills": [
         "./desktop/day-timeline",
@@ -297,6 +297,7 @@
         "./desktop/quick-adventure",
         "./desktop/remarkable-memory",
         "./desktop/research-assistant",
+        "./desktop/sort-liked-songs",
         "./desktop/take-care-of-my-plant",
         "./desktop/which-chart",
         "./desktop/which-to-buy"

@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sort Liked Songs</title>
+<!--
+  sort-liked-songs review board.
+  Fill it by replacing ONLY the JSON inside <script id="plan-data"> with a validated
+  plan.json (scripts/render_board.py does this). Everything renders from that data with
+  textContent, so nothing in the data is ever parsed as HTML. Fonts are the only external
+  request, with system fallbacks: the page works offline.
+  The page changes nothing in Spotify. "Copy apply prompt" copies one line naming the
+  plan and the ticked moves; the user pastes it in the chat and Claude applies exactly
+  those. Ticks are remembered per plan in localStorage, guarded, so the page renders the
+  same without it.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{
+  --bg:#f6f4f1; --surface:#ffffff; --ink:#15120f; --muted:#6a635b; --line:#e6e1da;
+  --accent:#e2522b; --accent-strong:#c2401c; --on-accent:#ffffff; --accent-soft:#fbe6de; --guess:#7a5cff; --guess-soft:#ece7ff; --bar:#d3ccc2;
+  --display:"Bricolage Grotesque",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --body:"Instrument Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#110f0d; --surface:#1a1714; --ink:#f4efe9; --muted:#a39a90; --line:#2c2722;
+    --accent:#ff7a52; --accent-strong:#ff7a52; --on-accent:#15120f; --accent-soft:#3a2219; --guess:#a996ff; --guess-soft:#251f40; --bar:#4a423a; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-padding-bottom:var(--dock,120px)}
+body{margin:0;padding:0 16px var(--dock,120px);background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);-webkit-text-size-adjust:100%}
+.wrap{max-width:880px;margin:0 auto}
+a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--accent)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:6px}
+.label{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:32px}
+.pill{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px;white-space:nowrap}
+
+.hero{padding:30px 0 26px;border-bottom:1px solid var(--line)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(30px,6.5vw,50px);line-height:1.04;letter-spacing:-.035em;margin:10px 0 0;text-wrap:balance}
+h1 em{font-style:normal;color:var(--accent)}
+.sub{color:var(--muted);margin:12px 0 0;max-width:62ch;text-wrap:pretty}
+
+.tally{display:grid;gap:9px;margin-top:22px}
+.tally-row{display:grid;grid-template-columns:minmax(110px,230px) 1fr auto;gap:12px;align-items:center;font-size:14px}
+.tally-row[hidden]{display:none}
+.tally-row a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meter{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .2s}
+.num{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:26px 0 14px;align-items:center}
+.seg{border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 13px;font-size:13.5px;cursor:pointer}
+.seg[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.seg .num{color:inherit;opacity:.7;margin-left:4px}
+.spacer{flex:1}
+.link-btn{border:0;background:none;padding:4px 6px;font-size:13.5px;color:var(--muted);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.link-btn:hover{color:var(--ink)}
+
+.songs{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.song{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:44px 1fr;gap:6px 14px}
+.song[hidden]{display:none}
+.art{width:44px;height:44px;border-radius:8px;display:grid;place-items:center;font:800 16px var(--display);color:#fff;letter-spacing:-.02em}
+.title{margin:0;font:600 16px/1.3 var(--body);overflow-wrap:anywhere}
+.title .e{font:500 10px var(--mono);border:1px solid var(--line);color:var(--muted);border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:2px}
+.meta{margin:2px 0 0;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.picks{grid-column:2;display:grid;gap:6px;margin-top:6px}
+.pick{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.pick:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.pick input{width:18px;height:18px;accent-color:var(--accent);margin:0;cursor:pointer}
+.pick .to{font-size:14.5px;min-width:0;overflow-wrap:anywhere}
+.pick .to b{font-weight:600}
+.tag{font:500 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;border-radius:99px;padding:1px 7px;margin-left:6px;white-space:nowrap;vertical-align:1px}
+.tag.artist{background:var(--accent-soft);color:var(--accent-strong)}
+.tag.judgment{background:var(--guess-soft);color:var(--guess)}
+.tag.user{background:var(--line);color:var(--ink)}
+.tag.also{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.tag.close{background:transparent;border:1px dashed var(--muted);color:var(--muted)}
+.conf{display:flex;align-items:center;gap:8px}
+.conf .meter{width:56px;height:5px}
+.conf .meter i{background:var(--bar)}
+.pick:has(input:checked) .conf .meter i{background:var(--accent)}
+.why{grid-column:2;font-size:13px;color:var(--muted);margin:2px 0 0;padding-left:18px;overflow-wrap:anywhere}
+.why li{margin:1px 0}
+.none{grid-column:2;font-size:13.5px;color:var(--muted);margin:4px 0 0}
+.others{grid-column:2;font-size:12.5px;color:var(--muted);margin:0}
+
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+.dock .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dock .count{font-size:14.5px;flex:1;min-width:180px}
+.dock .count b{font-family:var(--display);font-size:22px;font-weight:800;letter-spacing:-.02em;margin-right:4px}
+.btn{border:1px solid var(--line);background:transparent;border-radius:999px;padding:9px 16px;font-size:14.5px;cursor:pointer}
+.btn.primary{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent);font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.toast{margin-top:10px;font-size:13.5px;color:var(--muted)}
+.toast:empty{display:none}
+.toast textarea{width:100%;margin-top:6px;font:13px var(--mono);border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface);color:var(--ink)}
+.empty{padding:40px 0;color:var(--muted);text-align:center}
+.ideas{margin-top:30px}
+.idea{overflow-wrap:anywhere;background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
+.idea h3{margin:0;font:600 16px var(--body)}
+.idea p{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
+.idea .btn{margin-top:10px;padding:6px 13px;font-size:13.5px}
+footer{margin-top:30px;font-size:12.5px;color:var(--muted)}
+@media (max-width:560px){
+  .tally-row{grid-template-columns:minmax(90px,140px) 1fr auto}
+  .song{grid-template-columns:36px 1fr;padding:12px}
+  .art{width:36px;height:36px;font-size:14px}
+  .picks,.why,.none,.others{grid-column:1 / -1}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><p class="label" id="kicker">Sort liked songs</p><span class="pill" id="plan-id"></span></div>
+  <header class="hero">
+    <h1 id="headline"></h1>
+    <p class="sub" id="sub"></p>
+    <div class="tally" id="tally" aria-label="Songs going to each playlist"></div>
+  </header>
+  <div class="filters" role="toolbar" aria-label="Show">
+    <button class="seg" data-f="all" aria-pressed="true">All<span class="num" data-n="all"></span></button>
+    <button class="seg" data-f="sure" aria-pressed="false">Sure<span class="num" data-n="sure"></span></button>
+    <button class="seg" data-f="maybe" aria-pressed="false">Check these<span class="num" data-n="maybe"></span></button>
+    <button class="seg" data-f="none" aria-pressed="false">No home<span class="num" data-n="none"></span></button>
+    <span class="spacer"></span>
+    <button class="link-btn" id="tick-all">Tick all</button>
+    <button class="link-btn" id="tick-none">Untick all</button>
+    <button class="link-btn" id="tick-reset">Reset</button>
+  </div>
+  <ol class="songs" id="songs"></ol>
+  <section class="ideas" id="ideas" hidden>
+    <p class="label">New-playlist ideas</p>
+    <div id="idea-list"></div>
+  </section>
+  <p class="empty" id="empty" hidden>Nothing new to sort. Every liked song already has a home.</p>
+  <footer id="foot"></footer>
+</div>
+<div class="dock" id="dock">
+  <div class="wrap">
+    <p class="count" id="count"></p>
+    <button class="btn primary" id="copy">Copy apply prompt</button>
+  </div>
+  <div class="wrap"><div class="toast" id="toast" role="status" aria-live="polite"></div></div>
+</div>
+
+<script type="application/json" id="plan-data">
+{"id":"2026-01-01-0","date":"2026-01-01","settings":{"sure":0.6,"maybe":0.35,"second":0.72},"playlists":[],"songs":[]}
+</script>
+<script>
+(function () {
+  "use strict";
+  var plan = JSON.parse(document.getElementById("plan-data").textContent);
+  var byUri = {};
+  plan.playlists.forEach(function (p) { byUri[p.uri] = p; });
+  var KEY = "sort-liked-songs:" + plan.id;
+  var store = {
+    get: function () { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } },
+    set: function (v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  // Names from the user's library can be in any script: isolate each so a right-to-left
+  // name never reorders the numbers and words around it.
+  function bidi(text) { var b = document.createElement("bdi"); b.textContent = text == null ? "" : String(text); return b; }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function link(href, text) {
+    var a = el("a");
+    if (text != null) a.appendChild(bidi(text));
+    if (href && /^https:\/\/open\.spotify\.com\//.test(href)) { a.href = href; a.target = "_blank"; a.rel = "noopener"; }
+    return a;
+  }
+  function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
+  function pct(x) { return Math.round(x * 100) + "%"; }
+  function initials(name) {
+    var w = (name || "?").replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/);
+    return ((w[0] || "?")[0] + (w[1] ? w[1][0] : "")).toUpperCase();
+  }
+  var BASIS = { artist: "your sorting", judgment: "Claude's guess", user: "your pick" };
+
+  // Moves: one per pick, keyed "<song#><a|b>", 1-based so the prompt reads naturally.
+  // A close call (rank "alt") is two unticked picks; the user ticks the one they want.
+  var moves = [];
+  plan.songs.forEach(function (s, i) {
+    (s.picks || []).forEach(function (p, k) {
+      moves.push({ key: (i + 1) + (k ? "b" : "a"), song: i, pick: p });
+    });
+  });
+  var saved = store.get();
+  var ticked = {};
+  function resetTicks() { ticked = {}; moves.forEach(function (m) { ticked[m.key] = !!m.pick.checked; }); }
+  resetTicks();
+  if (saved && typeof saved === "object") moves.forEach(function (m) { if (m.key in saved) ticked[m.key] = !!saved[m.key]; });
+
+  function cls(s) {
+    if (!s.picks || !s.picks.length) return "none";
+    return s.picks[0].checked ? "sure" : "maybe";
+  }
+
+  // Header
+  var placed = plan.songs.filter(function (s) { return s.picks && s.picks.length; }).length;
+  document.getElementById("plan-id").textContent = plan.date + " · plan " + plan.id;
+  var h1 = document.getElementById("headline");
+  if (!plan.songs.length) {
+    h1.textContent = "All sorted.";
+  } else {
+    h1.appendChild(document.createTextNode(plural(plan.songs.length, "new like", "new likes") + ", "));
+    h1.appendChild(el("em", null, String(placed)));
+    h1.appendChild(document.createTextNode(placed === 1 ? " has a home." : " have a home."));
+  }
+  var sub = [];
+  if (plan.scanned) sub.push("Read your " + plural(plan.scanned, "newest like", "newest likes"));
+  if (plan.already_sorted) sub.push(plan.already_sorted + (plan.already_sorted === 1 ? " was" : " were") + " already in your playlists");
+  if (plan.hidden) sub.push(plan.hidden + (plan.hidden === 1 ? " is" : " are") + " hidden in your region and can't be sorted");
+  sub.push("compared against " + (plan.playlists.length === 1 ? "1 playlist of yours" : plan.playlists.length + " of your playlists"));
+  (plan.mirrors || []).forEach(function (m) { sub.push("set aside \u2068" + m.name + "\u2069, a copy of your Liked Songs"); });
+  if (plan.more_new) sub.push(plural(plan.more_new, "more new like waits", "more new likes wait") + " for the next board");
+  document.getElementById("sub").textContent = sub.join(", ") + ". Nothing changes in Spotify until you paste the apply prompt in the chat.";
+
+  // Tally rows
+  var tally = document.getElementById("tally");
+  var rows = {};
+  plan.playlists.forEach(function (p) {
+    var r = el("div", "tally-row"); r.hidden = true; r.setAttribute("role", "group"); r.setAttribute("aria-label", p.name);
+    r.appendChild(link(p.url, p.name));
+    var m = el("div", "meter"); m.setAttribute("aria-hidden", "true"); var i = el("i"); m.appendChild(i); r.appendChild(m);
+    var n = el("span", "num"); r.appendChild(n);
+    tally.appendChild(r);
+    rows[p.uri] = { row: r, bar: i, num: n, size: p.size || 0 };
+  });
+
+  // Songs
+  var list = document.getElementById("songs");
+  var boxes = {};
+  plan.songs.forEach(function (s, i) {
+    var li = el("li", "song"); li.dataset.c = cls(s);
+    var art = el("div", "art", initials(s.name));
+    var h = hue(s.uri || s.name);
+    art.style.background = "linear-gradient(135deg,hsl(" + h + " 62% 52%),hsl(" + ((h + 50) % 360) + " 58% 36%))";
+    art.setAttribute("aria-hidden", "true");
+    li.appendChild(art);
+    var head = el("div");
+    var t = el("p", "title"); t.appendChild(document.createTextNode((i + 1) + ". ")); t.appendChild(link(s.url, s.name));
+    if (s.explicit) t.appendChild(el("span", "e", "E"));
+    head.appendChild(t);
+    var meta = el("p", "meta");
+    var bits = [(s.artists || []).join(", ")];
+    if (s.album && s.album !== s.name) bits.push(s.album);
+    bits.forEach(function (b, n) { if (n) meta.appendChild(document.createTextNode(" · ")); meta.appendChild(bidi(b)); });
+    if (s.bpm) meta.appendChild(document.createTextNode(" · " + Math.round(s.bpm) + " BPM"));
+    head.appendChild(meta);
+    li.appendChild(head);
+
+    if (s.picks && s.picks.length) {
+      var picks = el("div", "picks");
+      s.picks.forEach(function (p, k) {
+        var key = (i + 1) + (k ? "b" : "a");
+        var lab = el("label", "pick");
+        var pname = (byUri[p.playlist] || {}).name || p.playlist;
+        var cb = el("input"); cb.type = "checkbox"; cb.checked = !!ticked[key];
+        cb.setAttribute("aria-label", "Add " + s.name + " to " + pname + " (" + key + ")");
+        cb.addEventListener("change", function () { ticked[key] = cb.checked; store.set(ticked); update(); });
+        boxes[key] = cb;
+        lab.appendChild(cb);
+        var to = el("span", "to");
+        var alt = p.rank === "alt";
+        to.appendChild(document.createTextNode(alt ? "or → " : k ? "also → " : "→ "));
+        var bn = el("b"); bn.appendChild(bidi(pname)); to.appendChild(bn);
+        to.appendChild(el("span", "tag " + p.basis, BASIS[p.basis] || p.basis));
+        if (alt || (k === 0 && s.picks[1] && s.picks[1].rank === "alt")) to.appendChild(el("span", "tag close", "close call"));
+        lab.appendChild(to);
+        var c = el("span", "conf"); var mm = el("span", "meter"); mm.setAttribute("aria-hidden", "true"); var bi = el("i"); bi.style.width = pct(p.confidence);
+        mm.appendChild(bi); c.appendChild(mm); c.appendChild(el("span", "num", pct(p.confidence)));
+        lab.appendChild(c);
+        picks.appendChild(lab);
+      });
+      li.appendChild(picks);
+      var why = el("ul", "why");
+      s.picks.forEach(function (p) { (p.reasons || []).forEach(function (r) { var w = el("li", null, r); w.dir = "auto"; why.appendChild(w); }); });
+      li.appendChild(why);
+    } else {
+      li.appendChild(el("p", "none", s.note || "No playlist of yours fits this one clearly. It stays in Liked Songs."));
+    }
+    if (s.others && s.others.length) {
+      li.appendChild(el("p", "others", "Also considered: " + s.others.map(function (o) {
+        return "\u2068" + ((byUri[o.playlist] || {}).name || o.playlist) + "\u2069 " + pct(o.confidence);
+      }).join(", ")));
+    }
+    list.appendChild(li);
+  });
+  if (!plan.songs.length) document.getElementById("empty").hidden = false;
+
+  // New-playlist ideas: never created from the page; the button copies the ask.
+  var ideas = plan.suggestions || [];
+  if (ideas.length) {
+    document.getElementById("ideas").hidden = false;
+    var box = document.getElementById("idea-list");
+    ideas.forEach(function (sg, n) {
+      var d = el("div", "idea");
+      var h3 = el("h3"); h3.appendChild(bidi(sg.name)); d.appendChild(h3);
+      var w = el("p", null, sg.why); w.dir = "auto"; d.appendChild(w);
+      var ls = el("p");
+      (sg.songs || []).forEach(function (k, n) {
+        var s = plan.songs[k - 1]; if (!s) return;
+        if (ls.childNodes.length) ls.appendChild(document.createTextNode(" · "));
+        ls.appendChild(document.createTextNode(k + ". ")); ls.appendChild(bidi(s.name));
+      });
+      d.appendChild(ls);
+      var b = el("button", "btn", "Copy “make this playlist”");
+      b.addEventListener("click", function () {
+        copyText("sort-liked-songs: make playlist idea " + (n + 1) + " (" + sg.name + ") from plan " + plan.id + ".",
+          "Copied. Paste it in the chat; Claude shows the new playlist's name and songs before making it.");
+      });
+      d.appendChild(b);
+      box.appendChild(d);
+    });
+  }
+
+  // Filters
+  var counts = { all: plan.songs.length, sure: 0, maybe: 0, none: 0 };
+  plan.songs.forEach(function (s) { counts[cls(s)]++; });
+  Object.keys(counts).forEach(function (k) {
+    var n = document.querySelector('[data-n="' + k + '"]'); if (n) n.textContent = counts[k];
+  });
+  var segs = document.querySelectorAll(".seg");
+  segs.forEach(function (b) {
+    b.addEventListener("click", function () {
+      segs.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      var f = b.dataset.f;
+      list.querySelectorAll(".song").forEach(function (li) { li.hidden = f !== "all" && li.dataset.c !== f; });
+      document.getElementById("ideas").hidden = !ideas.length || (f !== "all" && f !== "none");
+    });
+  });
+  function setAll(v) { moves.forEach(function (m) { ticked[m.key] = v === null ? !!m.pick.checked : v; if (boxes[m.key]) boxes[m.key].checked = ticked[m.key]; }); store.set(ticked); update(); }
+  document.getElementById("tick-all").addEventListener("click", function () { setAll(true); });
+  document.getElementById("tick-none").addEventListener("click", function () { setAll(false); });
+  document.getElementById("tick-reset").addEventListener("click", function () { setAll(null); });
+
+  // Tally + dock
+  var copyBtn = document.getElementById("copy");
+  function selected() { return moves.filter(function (m) { return ticked[m.key]; }); }
+  function update() {
+    var sel = selected(), per = {}, max = 1;
+    sel.forEach(function (m) { per[m.pick.playlist] = (per[m.pick.playlist] || 0) + 1; });
+    Object.keys(per).forEach(function (u) { max = Math.max(max, per[u]); });
+    Object.keys(rows).forEach(function (u) {
+      var r = rows[u], n = per[u] || 0;
+      r.row.hidden = !n; r.bar.style.width = (n / max * 100) + "%";
+      r.num.textContent = "+" + n + (r.size ? "  (" + r.size + " now)" : "");
+    });
+    var songs = {}; sel.forEach(function (m) { songs[m.song] = 1; });
+    var c = document.getElementById("count"); c.textContent = "";
+    if (!moves.length) {
+      c.textContent = "No moves on this board.";
+    } else {
+      c.appendChild(el("b", null, String(sel.length)));
+      c.appendChild(document.createTextNode((sel.length === 1 ? " move" : " moves") + " ticked: " +
+        plural(Object.keys(songs).length, "song", "songs") + " into " + plural(Object.keys(per).length, "playlist", "playlists")));
+    }
+    copyBtn.disabled = !sel.length;
+    toast.textContent = "";  // a copied prompt no longer matches the ticks
+  }
+  var toast = document.getElementById("toast");
+  if (!moves.length) ["tick-all", "tick-none", "tick-reset"].forEach(function (id) { document.getElementById(id).hidden = true; });
+  update();
+
+  // Keep the last card clear of the fixed dock, whatever its height.
+  var dock = document.getElementById("dock");
+  function pad() { document.documentElement.style.setProperty("--dock", (dock.offsetHeight + 24) + "px"); }
+  pad();
+  if (window.ResizeObserver) new ResizeObserver(pad).observe(dock); else window.addEventListener("resize", pad);
+
+  // Copy the apply prompt
+  function prompt() {
+    var keys = selected().map(function (m) { return m.key; });
+    return "sort-liked-songs: apply plan " + plan.id + ", moves " + keys.join(" ") +
+      " (" + keys.length + " of " + moves.length + ").";
+  }
+  function legacyCopy(text) {
+    var ta = el("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta); return ok;
+  }
+  function show(msg, text) {
+    toast.textContent = msg;
+    if (text) { var ta = el("textarea"); ta.value = text; ta.rows = 2; ta.readOnly = true; toast.appendChild(ta); ta.select(); }
+  }
+  function copyText(text, okMsg) {
+    var done = function () { show(okMsg || "Copied. Paste it in the chat and Claude adds exactly these."); };
+    var fail = function () { if (legacyCopy(text)) done(); else show("Couldn't copy here. Select it and paste it in the chat:", text); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail);
+      else fail();
+    } catch (e) { fail(); }
+  }
+  copyBtn.addEventListener("click", function () { copyText(prompt()); });
+
+  document.getElementById("foot").textContent =
+    "Your sorting = the playlist already holds this artist. Claude's guess = picked from the playlist's name and the songs in it; pre-ticked only when strong. Close call = two playlists fit about equally; tick the one you want. Songs stay in Liked Songs either way.";
+})();
+</script>
+</body>
+</html>
