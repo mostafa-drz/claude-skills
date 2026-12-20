@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>A profile made of lines, one flagged and one crossed out</title>
+  <circle cx="17" cy="15" r="6"/>
+  <path d="M7 32c1.5-6 5.5-9 10-9s8.5 3 10 9"/>
+  <path d="M30 13h11M30 20h8" stroke="#9ca3af"/>
+  <path d="M30 27h11" stroke="#ff5722"/>
+  <circle cx="27" cy="27" r="1.2" fill="#ff5722" stroke="none"/>
+  <path d="M30 34h9" stroke="#9ca3af" opacity="0.6"/>
+  <path d="M29 34h11" stroke="#ff5722" stroke-width="1"/>
+  <path d="M7 40h34" opacity="0.35"/>
+</svg>

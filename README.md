@@ -52,12 +52,12 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | **dev-workflow** — Plan, build in verified increments, check the work, decide what's next. | `build-incremental`, `build-until-agreed`, `exploration-to-spec`, `get-up-to-speed`, `next-steps`, `smoke-test`, `step-through`, `whats-next`, `workflow-advisor` | `/plugin install dev-workflow --marketplace mostafa-drz/claude-skills` |
 | **qa-and-audits** — Browser-driven UI tests and audits, docs, SEO and compliance checks, triage boards. | `audit-ui-e2e`, `capture-screens`, `compliance-audit`, `docs-doctor`, `sitemap-audit`, `triage-board`, `ui-test`, `ux-interview` | `/plugin install qa-and-audits --marketplace mostafa-drz/claude-skills` |
 | **comms-and-tickets** — Briefs, replies, status updates, timesheets, and turning threads into tickets. | `clean-copy`, `daily-brief`, `enrich-message`, `guide-from-screenshots`, `post-ticket-summary`, `project-updates`, `respond-to-message`, `slack-to-ticket`, `thread-to-action`, `workday-summary` | `/plugin install comms-and-tickets --marketplace mostafa-drz/claude-skills` |
-| **personal-and-research** — Shopping research, screenshot and handwritten-note memory, wellbeing recaps. | `emotional-recap`, `organize-screenshots`, `remarkable-memory`, `screenshots-memory`, `shop-research`, `should-i-buy`, `weather` | `/plugin install personal-and-research --marketplace mostafa-drz/claude-skills` |
+| **personal-and-research** — Shopping research, screenshot and handwritten-note memory, wellbeing recaps, a review of what Claude remembers about you. | `emotional-recap`, `organize-screenshots`, `remarkable-memory`, `screenshots-memory`, `shop-research`, `should-i-buy`, `weather`, `what-claude-knows` | `/plugin install personal-and-research --marketplace mostafa-drz/claude-skills` |
 | **creative** — Brand-consistent images, voiceovers, short videos, carousels and SVG art. | `creative-studio`, `svg-art` | `/plugin install creative --marketplace mostafa-drz/claude-skills` |
 | **skill-authoring** — Create, extract, audit and publish Claude skills. | `audit-skills`, `extract-skill`, `publish-skills`, `skill-creator` | `/plugin install skill-authoring --marketplace mostafa-drz/claude-skills` |
-| **everyday-assistant** — Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants. | `day-timeline`, `inbox-catchup`, `learn-today`, `make-it-itinerary`, `make-it-runbook`, `one-thing-today`, `quick-adventure`, `remarkable-memory`, `research-assistant`, `take-care-of-my-plant`, `which-chart`, `which-to-buy` | `/plugin install everyday-assistant --marketplace mostafa-drz/claude-skills` |
+| **everyday-assistant** — Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants, memory review. | `day-timeline`, `inbox-catchup`, `learn-today`, `make-it-itinerary`, `make-it-runbook`, `one-thing-today`, `quick-adventure`, `remarkable-memory`, `research-assistant`, `take-care-of-my-plant`, `what-claude-knows`, `which-chart`, `which-to-buy` | `/plugin install everyday-assistant --marketplace mostafa-drz/claude-skills` |
 
-### Claude Code (51)
+### Claude Code (52)
 
 | Skill | What it does | Side effects |
 |---|---|---|
@@ -109,11 +109,12 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | [`/ui-test`](code/ui-test/SKILL.md) | Runs UI tests described in plain English by driving real Chrome via the Claude-in-Chrome extension. | Yes |
 | [`/ux-interview`](code/ux-interview/SKILL.md) | Plays the role of a real user in an interview-style usability test. | Yes |
 | [`/weather`](code/weather/SKILL.md) | Checks the current weather for the user's location using live online data. | Yes |
+| <img src="code/what-claude-knows/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/what-claude-knows`](code/what-claude-knows/SKILL.md) | Shows everything Claude Code remembers about you on one visual page, then helps you clean it up fast. | Yes |
 | [`/whats-next`](code/whats-next/SKILL.md) | Suggests the 3 most impactful next actions based on full developer context — git, Linear, PRs, and current conversation. | Yes |
 | [`/workday-summary`](code/workday-summary/SKILL.md) | Summarizes work done today into timesheet-ready bullet points. | Yes |
 | [`/workflow-advisor`](code/workflow-advisor/SKILL.md) | Analyzes recent Claude Code conversations and local Claude state (skills, settings, memory files, CLAUDE.md), researches the latest Claude Code features and best practices online, and suggests one workflow improvement at a time with reasoning and a concrete action item. | Yes |
 
-### Claude Desktop (12)
+### Claude Desktop (13)
 
 | Skill | What it does | Side effects |
 |---|---|---|
@@ -127,6 +128,7 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | <img src="desktop/remarkable-memory/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/remarkable-memory`](desktop/remarkable-memory/SKILL.md) | Turns handwritten reMarkable notes into a queryable semantic memory, on Claude Desktop. | Yes |
 | [`/research-assistant`](desktop/research-assistant/SKILL.md) | Researches a topic systematically and produces a structured briefing. | No |
 | <img src="desktop/take-care-of-my-plant/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/take-care-of-my-plant`](desktop/take-care-of-my-plant/SKILL.md) | Identifies a plant from a photo, builds a care profile, and keeps its watering, feeding and repotting history in a store the user already has — Filesystem, Google Drive, or Notion. | Yes |
+| <img src="desktop/what-claude-knows/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/what-claude-knows`](desktop/what-claude-knows/SKILL.md) | Shows everything Claude remembers about you in claude.ai and Claude Desktop on one visual page, then helps you clean it up fast. | Yes |
 | <img src="desktop/which-chart/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/which-chart`](desktop/which-chart/SKILL.md) | Recommends the right chart for your data and use case: reads data or screenshots, asks up to 3 questions, then gives one pick and alternatives drawn from your rows. | No |
 | <img src="desktop/which-to-buy/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/which-to-buy`](desktop/which-to-buy/SKILL.md) | Compares 2-5 products side by side on one page: specs, prices, visual differences, and a pick for what matters to you. | Yes |
 

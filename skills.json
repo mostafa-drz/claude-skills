@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-20",
   "repo": "https://github.com/mostafa-drz/claude-skills",
   "skills": [
     {
@@ -648,6 +648,26 @@
       "sideEffects": true
     },
     {
+      "name": "what-claude-knows",
+      "platform": "code",
+      "description": "Shows everything Claude Code remembers about you on one visual page, then helps you clean it up fast. Scans every memory layer (personal and project CLAUDE.md, rules, auto memory, cloud-session memory notes), masks secrets, and sorts each memory by sensitivity: keys and passwords, health, children, other people, exact places, guesses Claude made, hidden instructions, stale or duplicate lines. The page has a portrait of how Claude sees you, what several memories reveal together, a one-card-at-a-time triage queue with Keep/Fix/Delete suggestions, and a plan you copy back. Claude shows the exact diff, applies it only after your yes, backs files up first, and skips anything that changed since the review. Use for \"what does Claude know about me\", \"review my memory\", \"clean up my CLAUDE.md\", or \"demo\".",
+      "trigger": "Asking what Claude knows or remembers about you, reviewing or cleaning up Claude memory, CLAUDE.md or auto memory, checking memory for secrets or sensitive data, or a demo of the memory review.",
+      "tags": [
+        "memory",
+        "privacy",
+        "claude-md",
+        "auto-memory",
+        "sensitive-data",
+        "secrets",
+        "review",
+        "artifact",
+        "transparency"
+      ],
+      "icon": "https://raw.githubusercontent.com/mostafa-drz/claude-skills/main/code/what-claude-knows/icon.svg",
+      "url": "https://github.com/mostafa-drz/claude-skills/blob/main/code/what-claude-knows/SKILL.md",
+      "sideEffects": true
+    },
+    {
       "name": "whats-next",
       "platform": "code",
       "description": "Suggests the 3 most impactful next actions based on full developer context — git, Linear, PRs, and current conversation. Prioritizes blockers, unblocked items, and momentum. Use when deciding what to work on next or after finishing a task.",
@@ -857,6 +877,25 @@
       ],
       "icon": "https://raw.githubusercontent.com/mostafa-drz/claude-skills/main/desktop/take-care-of-my-plant/icon.svg",
       "url": "https://github.com/mostafa-drz/claude-skills/blob/main/desktop/take-care-of-my-plant/SKILL.md",
+      "sideEffects": true
+    },
+    {
+      "name": "what-claude-knows",
+      "platform": "desktop",
+      "description": "Shows everything Claude remembers about you in claude.ai and Claude Desktop on one visual page, then helps you clean it up fast. Reads your memory (or your memory export), masks secrets, and flags what's sensitive: health, children, other people, exact places, keys, guesses Claude made, hidden instructions, stale or duplicate lines. You get a portrait of how Claude sees you, what memories reveal together, a one-card-at-a-time triage with Keep/Fix/Delete suggestions, and a plan to paste back. Claude shows the exact changes and makes them only after your yes. Use for \"what does Claude know about me\", \"review my memory\", \"clean up my memory\", or \"show me the memory review demo\".",
+      "trigger": "Asking what Claude knows or remembers about you, reviewing, auditing or cleaning up Claude's memory, checking memory for sensitive data, or a demo of the memory review.",
+      "tags": [
+        "memory",
+        "privacy",
+        "transparency",
+        "sensitive-data",
+        "review",
+        "artifact",
+        "cleanup",
+        "desktop"
+      ],
+      "icon": "https://raw.githubusercontent.com/mostafa-drz/claude-skills/main/desktop/what-claude-knows/icon.svg",
+      "url": "https://github.com/mostafa-drz/claude-skills/blob/main/desktop/what-claude-knows/SKILL.md",
       "sideEffects": true
     },
     {
