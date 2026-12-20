@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Leave-one-out check of the artist step on your own library.
 
-Usage:  python3 evals/holdout.py library.json
+Usage:  python3 evals/holdout.py library.json [--min-tracks N]
 
-Takes a library.json the skill wrote (only its "playlists" are used). For every song
+Takes a library.json the skill wrote (its "playlists", "mirrors" and "liked"). For every song
 already in one of those playlists, it hides that song, asks score.py where it goes, and
-checks the answer against the playlist the owner chose. Prints aggregates only, never a
+checks the answer against the playlist the owner chose. Playlists in "mirrors", and any
+that score.py would set aside as a copy of Liked Songs, are left out; --min-tracks N
+also leaves out playlists with fewer than N songs. Prints aggregates only, never a
 song or playlist name, so the output is safe to share. The skill never runs this.
 
 What it measures: the artist step alone (score.py). Claude's judgment picks need a
@@ -31,9 +33,19 @@ def wilson(k, n, z=1.96):
     return (round((c - m) / d * 100), round((c + m) / d * 100))
 
 
-def main(path):
+def main(path, min_tracks=1):
     lib = json.loads(Path(path).read_text(encoding="utf-8"))
-    raw = [p for p in lib.get("playlists", []) if p.get("tracks")]
+    mirrors = {score.uri("playlist", m["uri"]) for m in lib.get("mirrors") or [] if isinstance(m, dict)}
+    liked = {score.uri("track", s["uri"]) for s in lib.get("liked") or [] if isinstance(s, dict) and s.get("uri")}
+    raw = []
+    for p in lib.get("playlists", []):
+        tracks = p.get("tracks") or []
+        if len(tracks) < max(min_tracks, 1) or score.uri("playlist", p["uri"]) in mirrors:
+            continue
+        ids = {score.parse_track(t, "track")["uri"] for t in tracks}
+        if len(liked) >= 20 and len(liked & ids) / len(liked) >= score.MIRROR:
+            continue                                  # score.py would treat it as a copy
+        raw.append(p)
     parsed = [{"uri": score.uri("playlist", p["uri"]), "name": f"p{i}",
                "tracks": [score.parse_track(t, "track") for t in p["tracks"]]} for i, p in enumerate(raw)]
     home = {}
@@ -51,7 +63,7 @@ def main(path):
             seen.add(t["uri"])
             n += 1
             others = [{"uri": q["uri"], "name": q["name"],
-                       "tracks": [f"{x['uri']} {','.join(x['artists'])}" + (f" {x['bpm']:g}" if x["bpm"] else "")
+                       "tracks": [{"uri": x["uri"], "artists": x["artists"], "bpm": x["bpm"]}
                                   for x in q["tracks"] if x["uri"] != t["uri"]]} for q in parsed]
             song = {"uri": t["uri"], "name": "held-out",
                     "artists": [{"name": a, "uri": a} for a in t["artists"]], "bpm": t["bpm"]}
@@ -86,7 +98,11 @@ def main(path):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    n = 1
+    if len(args) == 3 and args[1] == "--min-tracks" and args[2].isdigit():
+        n = int(args[2])
+    elif len(args) != 1:
         print(__doc__.strip().splitlines()[2])
         raise SystemExit(2)
-    raise SystemExit(main(sys.argv[1]))
+    raise SystemExit(main(args[0], n))

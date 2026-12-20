@@ -84,6 +84,16 @@ class Scoring(unittest.TestCase):
         self.assertEqual([p["rank"] for p in picks], ["best", "alt"])
         self.assertFalse(any(p["checked"] for p in picks))
 
+    def test_close_call_stays_unticked_even_when_both_sides_are_sure(self):
+        lib = library([like("Both Ways", "Twin Star")])
+        for p in lib["playlists"][:2]:
+            p["tracks"] += [track(f"{p['name']}-tw{i}", "Twin Star") for i in range(3)]
+        plan = score.score(lib)
+        picks = by_name(plan)["Both Ways"]["picks"]
+        self.assertEqual([p["rank"] for p in picks], ["best", "alt"])
+        self.assertTrue(all(p["confidence"] >= plan["settings"]["sure"] for p in picks))
+        self.assertFalse(any(p["checked"] for p in picks))
+
     def test_unknown_artist_gets_no_pick(self):
         plan = score.score(library([like("Stranger", "Nobody Yet")]))
         self.assertEqual(by_name(plan)["Stranger"]["picks"], [])
@@ -154,6 +164,28 @@ class Bookmarks(unittest.TestCase):
     def test_keep_going_needs_something_to_resume_from(self):
         with self.assertRaises(score.Bad):
             score.load_saved({"mode": "keep_going", "saved": {}})
+
+
+class Holdout(unittest.TestCase):
+    def run_holdout(self, lib, *extra):
+        f = Path(tempfile.mkdtemp()) / "library.json"
+        f.write_text(json.dumps(lib))
+        return subprocess.run([sys.executable, SKILL / "evals/holdout.py", f, *extra],
+                              capture_output=True, text=True)
+
+    def test_runs_on_object_tracks_without_artists_and_prints_no_names(self):
+        lib = library([])
+        lib["playlists"][0]["tracks"].append({"uri": fid("bare"), "artists": [], "bpm": 120})
+        r = self.run_holdout(lib)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("held out", r.stdout)
+        self.assertNotIn("Desert House", r.stdout)
+
+    def test_min_tracks_and_mirrors_leave_playlists_out(self):
+        lib = library([])
+        lib["mirrors"] = [{"uri": fid("p-rap"), "name": "x"}]
+        r = self.run_holdout(lib, "--min-tracks", "4")
+        self.assertIn("from 1 playlists", r.stdout)       # rap is a mirror, slow has 3 songs
 
 
 class Pipeline(unittest.TestCase):

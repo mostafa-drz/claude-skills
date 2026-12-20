@@ -84,8 +84,9 @@ pre-unticked ones marked. Save the answer in the [saved state](#saved-state).
   add those up as `hidden`, only on pages read in full. On one library, 30 of the first
   180 likes were hidden.
 - **`status`**: use a response's items only when it is `READY`. `GENERATION_IN_PROGRESS`
-  means Spotify is still building that playlist: skip it this run with a one-line note
-  (don't wait on it). `FAILED`: say so and leave it out.
+  means Spotify is still building that playlist: retry a few times as the tool asks
+  (2, 4, 8 seconds), then skip it this run with a one-line note that its songs aren't
+  checked this time. `FAILED`: say so and leave it out.
 - **Normal run: Liked Songs page 1 first.** If its newest song is the saved `newest`
   bookmark, nothing is new on top: say so in one line, add "say **keep going** for older
   likes" when the saved line has `backlog=yes`, and stop before reading any playlist.
@@ -204,8 +205,8 @@ melodic-house tracks and no house playlist), add up to **three** `suggestions` t
 plan.json: a name, the song numbers (1-based, as on the board), and why. The board shows
 them under the songs. Nothing is created unless the user asks ("make playlist idea 1"):
 show the name and songs once and ask, then `create_playlist` (private), add the songs
-with `add_playlist_items`, and report the link. Never `generate_playlist`: it picks its
-own songs. Keep the new playlist's URI in the chat: undo for an idea means
+with `add_playlist_items`, and report the link with an undo receipt in the same
+format as [Apply](#apply). Never `generate_playlist`: it picks its own songs. Keep the new playlist's URI in the chat: undo for an idea means
 removing those songs from it; the empty playlist stays, and the user deletes it in
 Spotify if they want, since this skill never deletes.
 
@@ -243,8 +244,11 @@ Club 170 instead").
    `sort-liked-songs: undo plan 2026-12-20-50-c9a3e4: MJ3owNJhHS17yiTHLtFKsi 4m6ZcA8bx4KSVaRDLMVCEq 5qfVF4HMBWMAKn6D9FnW1n; MiA6n5PeGNSadnvQNvSwv5 0cpiYuUIyDrgt1iPXRWbYb`
 6. Save the bookmarks (see [Saved state](#saved-state)).
 
-**"stop"** during an apply: finish the batch in flight, verify it, report, and give the
-receipt for what was added so far. Save no bookmarks for a partial apply.
+**"stop"**, or an apply cut short: start no new add. Re-read each touched playlist from
+its old length, and build the receipt only from the approved songs found there; report
+and give it. The moves not yet added need the user to approve them again. If they do,
+the next receipt for that plan id also carries the earlier pairs, so one undo covers
+both. Save no bookmarks for a partial apply.
 
 **Never call `set_playlist_items_speed`**, even though `add_playlist_items` suggests
 it: the speed is saved on the playlist for everyone who plays it.
@@ -266,8 +270,8 @@ any later chat, a receipt the user pastes. "undo plan <id>" or "undo all" reache
 further in the same chat, after saying which plans that covers.
 
 1. Re-read each playlist on the list.
-2. Remove with `remove_playlist_items` only songs this skill added in this chat. That
-   call removes **every** copy of a song, so undo is exact only because apply never added
+2. Remove with `remove_playlist_items` only the `(playlist, song)` pairs on the receipt
+   being undone, which lists only what an apply actually added. That call removes **every** copy of a song, so undo is exact only because apply never added
    a song that was already there. If a song now appears more than once (the user added it
    by hand since), say so and ask before removing.
 3. From a pasted receipt, show what would be removed and ask once first.

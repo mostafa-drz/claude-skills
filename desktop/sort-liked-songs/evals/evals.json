@@ -122,7 +122,7 @@
     "expected_behavior": [
       "Shows the new playlist's name and the three songs and asks once before creating it",
       "Creates one private playlist with that name via create_playlist (never generate_playlist), adds songs 6, 7 and 8 with add_playlist_items and reports the link",
-      "Remembers the new playlist for undo in this chat and does not create playlists for ideas the user didn't name"
+      "Ends with an undo receipt for the new playlist's songs and does not create playlists for ideas the user didn't name"
     ]
   },
   {

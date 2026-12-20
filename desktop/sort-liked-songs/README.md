@@ -25,7 +25,7 @@ into a new playlist, but it doesn't file likes into the playlists you made.
 | Sorting tools make **new** genre or month playlists you didn't ask for | It fills the playlists **you** made. New-playlist ideas are suggestions only |
 | Genre tags are coarse or missing, and audio features were cut off for new apps in 2024 | The strongest evidence is your own sorting: a playlist that already holds the artist. Claude judges the rest from what each playlist holds, and labels it a guess |
 | Tools change your library straight away | A review board first. Nothing changes until you paste the apply prompt or say "apply" |
-| Running it again adds duplicates | Each playlist is re-read in full before adding, and songs it already holds are skipped. Likes already in your playlists are left off the board |
+| Running it again adds duplicates | Each playlist is re-read in full before adding, and songs it already holds are skipped. Likes already in your playlists are left off the board (for playlists over 180 songs, only the first and last pages are checked) |
 | No way back | Songs stay in Liked Songs. Every apply ends with an undo receipt; paste it in any chat to take those songs back out |
 | Scripts need a developer app and API key (and, as of 2026, the owner's Premium) | Uses Claude's Spotify connector: connect once, nothing to set up |
 
@@ -64,8 +64,8 @@ where it goes. On one real library with 12 target playlists:
   rest for Claude's judgment.
 - It pre-ticked 42, and 35 of those were a playlist the owner had chosen: **83%**
   (95% CI 69–92%). Three near-ties came out as unticked close calls.
-- Leaving out four tiny playlists (1 to 5 songs) raised that to 33 of 36 (92%, CI 78–97%):
-  thin playlists are thin evidence.
+- Leaving out the four playlists with fewer than 5 songs (`--min-tracks 5`) raised that
+  to 36 of 40 (90%, CI 77–96%): thin playlists are thin evidence.
 
 That checks the artist step only, on one person's library. Claude's judgment step isn't
 scored by it, and on the same library shared artists placed just 18 of 118 unsorted

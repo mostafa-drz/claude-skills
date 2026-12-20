@@ -28,10 +28,11 @@ that already holds that artist is the strongest signal there is. It shows every 
 move on one review board, with the reason and a confidence, and adds **only what you
 approve**. Songs stay in Liked Songs; the skill never unlikes, deletes or reorders.
 
-Needs the **Spotify connector** and **code execution**. If the session's Spotify tools
-lack `get_collection_items` or `add_playlist_items`, say this connector can't sort
-playlists and stop. If `python3` can't run, say the scripts are needed and stop; never
-score by hand. One reference, **read it every run**:
+Needs the **Spotify connector** and **code execution**. No Spotify tools: say to connect
+Spotify under claude.ai → Settings → Connectors, allowing playlist changes, and stop.
+Tools present but no `get_collection_items` or `add_playlist_items`: say this connector
+can't sort playlists and stop. `python3` can't run: say the scripts need code execution,
+to turn it on in Settings, and stop; never score by hand. One reference, **read it every run**:
 [`connector.md`](./references/connector.md) (how to read the library, the judgment
 rubric, apply and undo). Data shape: [`evals/example-plan.json`](./evals/example-plan.json).
 Defaults: [Configuration](#configuration).
