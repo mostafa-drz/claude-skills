@@ -32,6 +32,7 @@ Safety, enforced here rather than hoped for:
 """
 import argparse
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -41,9 +42,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scan_memory import BULLET_RE, IMPORT_RE, TAG_RE, clean, detect, fingerprint, split_items  # noqa: E402
+from scan_memory import BULLET_RE, TAG_RE, bad_fix_text, clean, detect, fingerprint, split_items  # noqa: E402
 
-FILE_SOURCES = ("user-md", "project-md", "local-md", "parent-md", "nested-md", "import")
+FILE_SOURCES = ("user-md", "project-md", "local-md", "parent-md", "nested-md", "agents-md", "import")
 MANAGED = ("/etc/claude-code", "/Library/Application Support/ClaudeCode", "C:/Program Files/ClaudeCode")
 
 
@@ -56,17 +57,14 @@ def parse_plan(text):
 
 
 def bad_after(after):
-    """Why this replacement text can't be written, or None."""
-    if re.search(r"[\r\n]", after):
-        return "the new text has a line break; a fix is one line"
-    if re.match(r"\s*(?:#|@|```|~~~|---|<!--|>)", after) or "<!--" in after or IMPORT_RE.search(after):
-        return "the new text starts a heading, import, fence or comment; a fix is plain text"
-    if re.search(r"[\u2022\u2026]", after):
-        return "the new text contains masked or shortened text (• or …); type the full line"
-    masked, hits = detect(after)
-    if masked != after or any(h["category"] in ("SEC", "FIN", "GOVID", "INJ") for h in hits):
-        return "the new text contains a secret, account number or instruction to Claude"
-    return None
+    """Why this replacement text can't be written, or None (the validator uses the same rule)."""
+    why = bad_fix_text(after)
+    return f"the new text {why}" if why else None
+
+
+def is_managed(path):
+    p = str(path).replace("\\", "/")
+    return any(p.lower().startswith(m.lower()) for m in MANAGED)
 
 
 def file_path(display):
@@ -76,11 +74,21 @@ def file_path(display):
 def find_all(text, fp):
     """(start_line, n_lines, raw) for every item in the file with this fingerprint."""
     _, chunks = split_items(text)
-    return [(ln, raw.count("\n") + 1, raw) for ln, _, raw, _ in chunks if fingerprint(raw) == fp]
+    return [(ln, raw.count("\n") + 1, raw, heading) for ln, heading, raw, _ in chunks if fingerprint(raw) == fp]
 
 
-def replacement(raw, new_text):
+def replacement(raw, new_text, heading=""):
+    """The fixed line, keeping what makes it the same kind of line: a frontmatter line keeps
+    its key (and the value is quoted, so the YAML stays valid), a heading keeps its #s, a
+    bullet keeps its marker and [stated] tag."""
     first = raw.split("\n", 1)[0]
+    if heading == "frontmatter":
+        key = re.match(r"^\s*[\w.\-]+:\s*", first)
+        if key:
+            return f"{key.group(0).rstrip()} {json.dumps(new_text.strip(), ensure_ascii=False)}"
+    hashes = re.match(r"^\s*#{1,6}\s+", first)
+    if hashes:
+        return f"{hashes.group(0)}{new_text.strip()}"
     bullet = BULLET_RE.match(first)
     prefix = bullet.group(0) if bullet else re.match(r"^\s*", first).group(0)
     tag = TAG_RE.match(first[len(prefix):])
@@ -129,7 +137,10 @@ def main():
         print(f"ERROR: cannot read the scan {args.items}: {exc}")
         return 1
 
-    review = re.sub(r"[^A-Za-z0-9-]", "", str(plan.get("review") or "plan"))[:40] or "plan"
+    # Without a review name, the plan's own content names its ledger entry, so two unrelated
+    # hand-made plans never share one.
+    anon = "plan-" + hashlib.sha256(json.dumps(plan["changes"], sort_keys=True).encode()).hexdigest()[:12]
+    review = re.sub(r"[^A-Za-z0-9-]", "", str(plan.get("review") or anon))[:40] or anon
     root = Path(args.backup_dir).expanduser()
     ledger = load_ledger(root)
     done = set(ledger.get(review, []))
@@ -137,12 +148,17 @@ def main():
     report = {"applied": [], "would_apply": [], "already_applied": [], "skipped": [], "use_tools": []}
     if args.verify:
         report = {"landed": [], "not_landed": [], "skipped": [], "use_tools": []}
-    per_file = {}
+    per_file, seen_ids = {}, set()
     for c in plan["changes"]:
         if not isinstance(c, dict):
             report["skipped"].append({"id": None, "why": "not a change object"})
             continue
         cid, action = c.get("id"), c.get("action")
+        if cid in seen_ids:
+            # The same memory twice would land on a second, identical line nobody picked.
+            report["skipped"].append({"id": cid, "why": "listed twice in the plan; applied once"})
+            continue
+        seen_ids.add(cid)
         if action not in ("delete", "fix"):
             report["skipped"].append({"id": cid, "why": f"unknown action {action!r}"})
             continue
@@ -153,15 +169,15 @@ def main():
                 report["skipped"].append({"id": cid, "why": why})
                 continue
         src = str(c.get("source", ""))
-        if not (src in FILE_SOURCES or src.startswith("auto:")):
-            report["use_tools"].append(c)
-            continue
         it = scanned.get(cid)
         if not it or it.get("file") != c.get("file") or it.get("fp") != c.get("fp") or it.get("source") != src:
-            report["skipped"].append({"id": cid, "why": "doesn't match the scan (id, file and fingerprint); not written"})
+            report["skipped"].append({"id": cid, "why": "doesn't match the scan (id, source, file and fingerprint); not done"})
             continue
-        if src not in writable or str(file_path(it["file"])).startswith(MANAGED):
+        if src not in writable or is_managed(file_path(it["file"])):
             report["skipped"].append({"id": cid, "why": f"{it['file']} is read-only here; not written"})
+            continue
+        if not (src in FILE_SOURCES or src.startswith(("auto:", "agent:"))):
+            report["use_tools"].append(c)
             continue
         per_file.setdefault(it["file"], []).append(c)
 
@@ -185,7 +201,7 @@ def main():
                 ok = c["id"] in done and now_n <= before_n - gone
                 if ok and c["action"] == "fix":
                     after = re.sub(r"\s+", " ", c["after"]).strip()
-                    ok = any(after in re.sub(r"\s+", " ", raw) for _, _, raw, _ in split_items(text)[1])
+                    ok = after in re.sub(r"\s+", " ", text.replace('\\"', '"'))
                 (report["landed"] if ok else report["not_landed"]).append({"id": c["id"], "file": display, "action": c["action"]})
             continue
         lines = text.split("\n")
@@ -207,7 +223,7 @@ def main():
             for _, c in located:
                 report["skipped"].append({"id": c["id"], "why": "two changes overlap in this file; apply them one review at a time"})
             continue
-        for (start, n, raw), c in sorted(located, key=lambda x: -x[0][0]):
+        for (start, n, raw, heading), c in sorted(located, key=lambda x: -x[0][0]):
             entry = {"id": c["id"], "file": display, "line": start, "lines": n, "action": c["action"],
                      "found": detect(clean(raw)[0])[0][:300]}
             if c["action"] == "delete":
@@ -216,7 +232,7 @@ def main():
                 if 0 <= start - 2 and start - 1 < len(lines) and not lines[start - 2].strip() and not lines[start - 1].strip():
                     del lines[start - 1]
             else:
-                lines[start - 1:start - 1 + n] = [replacement(raw, c["after"])]
+                lines[start - 1:start - 1 + n] = [replacement(raw, c["after"], heading)]
                 entry["after"] = c["after"].strip()
             if c.get("rotate"):
                 entry["rotate"] = True
@@ -233,7 +249,9 @@ def main():
                 for d in (root, dest):
                     with contextlib.suppress(OSError):
                         d.chmod(0o700)
-            safe = re.sub(r"[^A-Za-z0-9._-]+", "_", str(path))[-150:]
+            # Readable name plus a hash of the full path: /x/a_b/CLAUDE.md and /x/a/b/CLAUDE.md differ.
+            tag = hashlib.sha256(str(path).encode()).hexdigest()[:8]
+            safe = re.sub(r"[^A-Za-z0-9._-]+", "_", str(path))[-140:] + "." + tag
             shutil.copy2(path, dest / safe)
             with contextlib.suppress(OSError):
                 (dest / safe).chmod(0o600)

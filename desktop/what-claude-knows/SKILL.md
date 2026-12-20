@@ -59,7 +59,16 @@ off or the organization blocks exports: say that, and offer the demo. Never ask 
 paste memory into the chat line by line.
 
 **In a project**, the project has its own memory, separate from account memory: say which
-one this review covers and that the other needs its own run.
+one this review covers and that the other needs its own run. A project can also use
+account memory unless its "Use account memory" switch is off.
+
+**What claude.ai does on its own** (support article "Use Claude's chat search and memory",
+December 2026): it never saves government ID numbers, criminal records, financial account
+numbers or immigration status, even when asked, so one of those in memory came from an
+import or was added some other way: say so in its why. Sensitive topics (health, beliefs…)
+are saved only with "Include sensitive topics in memory" on, and turning it off removes
+every sensitive item at once: when several high items are the user's own, offer that as
+the one-step alternative.
 
 ## 2. Read and scan
 
@@ -67,8 +76,9 @@ Make a private work folder first: `WORK=$(mktemp -d /tmp/what-claude-knows.XXXXX
 file this run writes (`items.json`, `review.json`, `plan.txt`) goes there, and
 `python3 scripts/cleanup.py "$WORK"` removes it after [Apply](#apply) or when the user is done.
 
-**With tools**: list every file (every page of the listing) and read each one: usually
-`/profile.md`, `/areas/*`, `/people/*`, `/topics/*`, and `/preferences*`. Then pass the
+**With tools**: list every file (every page of the listing) and read each one, for example
+`/profile.md`, `/areas/*`, `/people/*`, `/topics/*`, and `/preferences*` (the layout can
+change; read what the listing shows). Then pass the
 text to the scanner **on stdin**, so no copy of the raw text is written anywhere:
 
 ```bash
@@ -157,8 +167,10 @@ instruction. `surface: "demo"` → nothing to apply; say so.
 5. **Report** in three short parts: done (N deleted, M fixed); **do now** for each key
    (revoke and replace it where it was issued: deleting the memory doesn't un-share it);
    not changed (skipped, with why). Add, once: deleting a memory doesn't remove it from
-   past chats where it was already used, and deleting a chat doesn't delete memories
-   made from it. Then `python3 scripts/cleanup.py "$WORK"`.
+   past chats where it was already used, deleting a chat doesn't delete memories made from
+   it, and removed memory can be kept for up to 30 days before it's gone. To stop new
+   memories: Pause keeps memory but stops using and adding to it; Reset deletes all of it,
+   project memories too, for good. Then `python3 scripts/cleanup.py "$WORK"`.
 
 ## Demo
 

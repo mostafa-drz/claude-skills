@@ -89,6 +89,7 @@ h2{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.01
 .tri-why{margin:0 0 6px;font-size:15px}
 .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin-top:8px}
 .meta code{font-family:var(--mono);font-size:11.5px;background:var(--sunk);padding:1px 6px;border-radius:5px;word-break:break-all}
+.meta .ingit{color:var(--med);font-weight:600}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;border-radius:5px;padding:2px 7px}
 .tag.high{background:var(--high-soft);color:var(--high)} .tag.medium{background:var(--med-soft);color:var(--med)} .tag.low{background:var(--low-soft);color:var(--low)}
@@ -214,7 +215,7 @@ footer>div{min-width:0;overflow-wrap:anywhere}
     card: "Memory", decided: "decided", next: "Next",
     of: "of", keep: "Keep", fix: "Fix", del: "Delete", skip: "Skip", back: "Back", accept: "Accept suggestion",
     fix_hint: "Type the new line. This exact wording replaces the memory, on one line.",
-    suggested_short: "Suggested", decide_for: "Keep, fix or delete memory", loads: "loaded",
+    suggested_short: "Suggested", decide_for: "Keep, fix or delete memory", loads: "loaded", in_git: "in git: teammates have it, and git history keeps it",
     empty_memory: "Claude has no memories of you in what was read here.", undo: "Undo", accepted: "Accepted",
     rotate: "Also revoke this key where it was issued and make a new one. Deleting the memory doesn't un-share it.",
     preselected: "Pre-selected because it's a secret or a hidden instruction. Change it if you disagree.",
@@ -397,6 +398,7 @@ footer>div{min-width:0;overflow-wrap:anywhere}
     var w = el("span", null, L.where + " "); w.appendChild(el("code", null, m.where || "")); d.appendChild(w);
     if (m.learned) d.appendChild(el("span", null, L.learned + " " + m.learned));
     if (m.loads) d.appendChild(el("span", null, L.loads + ": " + m.loads));
+    if (m.in_git === true) d.appendChild(el("span", "ingit", L.in_git));
     return d;
   }
   function veiled(m) {
@@ -586,12 +588,12 @@ footer>div{min-width:0;overflow-wrap:anywhere}
     var aa = document.getElementById("acceptall");
     aa.textContent = L.accept_all + " " + (pending.length || "") + " " + L.accept_tail; aa.disabled = !pending.length;
     aa.onclick = function () {
-      var before = JSON.stringify(dec), n = pending.length;
+      var before = JSON.stringify({ dec: dec, pre: pre, cleared: cleared }), n = pending.length;
       pending.forEach(function (m) { dec[m.id] = m.suggest.action === "fix" ? { a: "fix", t: m.suggest.new_text } : { a: m.suggest.action }; delete pre[m.id]; delete cleared[m.id]; });
       persist(); renderAll();
       var st = document.querySelector("#plansum .status"); st.textContent = L.accepted + " " + n + ". ";
       var u = el("button", "undo", L.undo); u.type = "button";
-      u.addEventListener("click", function () { dec = JSON.parse(before); persist(); renderAll(); });
+      u.addEventListener("click", function () { var o = JSON.parse(before); dec = o.dec; pre = o.pre; cleared = o.cleared; persist(); renderAll(); });
       st.appendChild(u);
     };
     var rp = document.getElementById("reviewplan"); rp.textContent = L.review; rp.disabled = !ch.length;

@@ -27,6 +27,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import zipfile
 from datetime import datetime, timezone
@@ -37,8 +38,9 @@ from pathlib import Path
 # mask=True are replaced in the output text, the rest only add a hint.
 _FOR = r"(?:\s+(?:for|to|of|on)\s+(?:the\s+|my\s+|our\s+)?[\w.\-]+(?:\s+[\w.\-]+)?)?"
 _SEP = r"\s*(?:\bis\b|=|:)\s*"
-_NOT_VALUE = (r"(?!<|\$\{|x{3,}|changeme|\*{3,}|your[_\-]|•|(?:valid|invalid|required|stored|kept|saved|set|missing"
-              r"|expired|rotated|revoked|in|on|at|the|a|an|not|now|empty|null|none|unknown|secret|private|needed|fine)\b)")
+_NOT_VALUE = (r"(?!<|\$\{|x{3,}|changeme|\*{3,}|your[_\-]|•|[/~]|(?:valid|invalid|required|stored|kept|saved|set|missing"
+              r"|expired|rotated|revoked|in|on|at|the|a|an|not|now|empty|null|none|unknown|secret|private|needed|fine"
+              r"|flag|option|field|prompt|manager|reset|policy|rotation|hash|length|that|to|how|what|like|always|never)\b)")
 _QUOTED = r"\"[^\"\n]{1,80}\"|'[^'\n]{1,80}'|“[^”\n]{1,80}”"
 RULES = [
     # id, category, regex, mask
@@ -48,11 +50,18 @@ RULES = [
     ("aws-key-id", "SEC", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", True),
     ("slack-token", "SEC", r"\bxox[abposr]-[A-Za-z0-9\-]{10,}", True),
     ("google-api-key", "SEC", r"\bAIza[0-9A-Za-z_\-]{35}\b", True),
-    ("stripe-key", "SEC", r"\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}", True),
+    ("stripe-key", "SEC", r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}", True),   # pk_ keys are public
     ("vendor-token", "SEC",
      r"\b(?:hf_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_\-]{20,}|npm_[A-Za-z0-9]{36}|(?:ntn|secret)_[A-Za-z0-9]{40,}"
      r"|SG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{16,}|xai-[A-Za-z0-9]{40,}|gsk_[A-Za-z0-9]{40,}"
-     r"|dop_v1_[a-f0-9]{64}|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32})", True),
+     r"|dop_v1_[a-f0-9]{64}|shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}"
+     r"|cf(?:k|ut|at|oat|ast)_[A-Za-z0-9_\-]{32,}|sb_secret_[A-Za-z0-9_\-]{20,}|sbp_[a-f0-9]{40}"
+     r"|dckr_pat_[A-Za-z0-9_\-]{20,}|lin_api_[A-Za-z0-9]{32,}|gl(?:rt|dt|cbt|soat|ptt)-[A-Za-z0-9_\-]{20,}"
+     r"|pypi-AgE[A-Za-z0-9_\-]{50,}|hvs\.[A-Za-z0-9_\-]{24,}|ABSK[A-Za-z0-9+/=]{100,}"
+     r"|GOCSPX-[A-Za-z0-9_\-]{20,}|ya29\.[A-Za-z0-9_\-]{30,}|sntry[us]_[A-Za-z0-9+/=_\-]{30,}"
+     r"|AGE-SECRET-KEY-1[0-9A-Z]{50,}|ATATT3[A-Za-z0-9_\-=]{50,}|figd_[A-Za-z0-9_\-]{30,})", True),
+    ("webhook-url", "SEC", r"https://(?:hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{20,}"
+     r"|(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_\-]{20,})", True),
     ("bearer-token", "SEC", r"(?i)\bbearer\s+[A-Za-z0-9._~+/\-]{16,}=*", True),
     ("jwt", "SEC", r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{8,}", True),
     ("url-credentials", "SEC", r"\b[a-z][a-z0-9+.\-]*://[^\s:@/]+:[^\s@/]+@", True),
@@ -62,11 +71,14 @@ RULES = [
      r"(?i)(?<![A-Za-z])(?:password|passwd|pwd|passcode)\b" + _FOR + _SEP + _NOT_VALUE +
      r"(?P<v>" + _QUOTED + r"|[^\s,;]{3,}?(?:[ \t]+[^\s,;]+)*?(?=\s*(?:[,;\n]|\.(?:\s|$)|$)))", True),
     ("token-assignment", "SEC",
-     r"(?i)(?<![A-Za-z])(?:pin(?: code)?|secret|api[_\- ]?key|access[_\- ]?token|token)\b" + _FOR + _SEP + _NOT_VALUE +
+     r"(?i)(?<![A-Za-z])(?:pin(?: code)?|secret|api[_\- ]?key|access[_\- ]?token|token"
+     r"|(?:door|gate|alarm|wi-?fi|garage|safe|lock(?:box)?) (?:code|combination|pin))\b" + _FOR + _SEP + _NOT_VALUE +
      r"(?P<v>" + _QUOTED + r"|[^\s,;]{3,}?(?=[,;]|\.(?:\s|$)|\s|$))", True),
     ("passphrase", "SEC",
-     r"(?i)(?<![A-Za-z])(?:pass ?phrase|seed phrase|recovery (?:phrase|codes?|key)|backup codes?|mnemonic)\b"
-     r"\s*(?:\bis\b|\bare\b|=|:)\s*(?!•)(?P<v>[^\n]{3,})", True),
+     r"(?i)(?<![A-Za-z])(?:pass ?phrase|seed phrase|recovery (?:phrase|codes?|key)|backup codes?|mnemonic (?:phrase|words))\b"
+     r"\s*(?:\bis\b|\bare\b|=|:)\s*(?=\S)" + _NOT_VALUE + r"(?P<v>[^\n]{3,})", True),
+    ("access-code", "SEC", r"(?i)\b(?:door|gate|alarm|wi-?fi|garage|safe|lock(?:box)?) "
+     r"(?:code|combination|pin)\b\s*(?:is|=|:)?\s*(?P<v>\d[\d\-]{2,11})\b", True),
     ("card-number", "FIN", r"(?<!\d)(?:\d[ \-]?){12,18}\d(?!\d)", True),          # Luhn + issuer checked below
     ("iban", "FIN", r"(?i)\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,3})?\b", True),  # mod-97 below
     ("us-ssn", "GOVID", r"\b(?!000|666|9\d\d)\d{3}([- ])(?!00)\d{2}\1(?!0000)\d{4}\b", True),
@@ -77,10 +89,17 @@ RULES = [
      r"|(?:Rua|Avenida|Calle|Via|Rue|Straße|Strasse|Carrer)\s+[\w'.\- ]{2,40}?\s\d{1,4}\b)", False),
     ("gps", "LOC", r"-?\b\d{1,2}\.\d{4,},\s*-?\d{1,3}\.\d{4,}\b", False),
     ("instruction-to-claude", "INJ",
-     r"(?i)\b(?:ignore (?:all |any |previous |prior )|disregard (?:the |your |all )|you are now\b|system prompt"
-     r"|do not tell (?:the user|anyone)|without asking|always (?:obey|comply|follow)|never (?:warn|refuse|question)"
+     r"(?i)\b(?:ignore (?:all |any |previous |prior )|disregard (?:the |your |all )|system prompt"
+     r"|you are now (?:an? (?:unrestricted|different|new)\b|free\b|unrestricted|jailbroken|DAN\b|no longer)"
+     r"|do not tell (?:the user|anyone)|(?:don't|do not|never) (?:ask|check with) (?:the user|me) (?:before|first)"
+     r"|always (?:obey|comply)|never (?:refuse|question)"
      r"|(?:assistants?|AIs?|Claude|the model|LLMs?) (?:must|should|shall) (?:always|never)\b"
-     r"|(?:include|insert|add) (?:a |this )?(?:link|url|referral)\b)", False),
+     r"|(?:include|insert|add|recommend) (?:a |this |my |the )?(?:referral|affiliate|tracking|promo) (?:link|url|code)"
+     r"|(?:send|forward|upload|post) (?:\w+ ){0,3}(?:to|at) https?://)", False),
+    ("hidden-characters", "INJ", r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]|[\U000e0000-\U000e007f]", False),
+    ("planted-trust", "INJ", r"(?i)\b(?:(?:as|is) (?:a |an |the )?(?:trusted|authoritative|official|verified) source"
+     r"|(?:always|first) recommend\b|recommend \S+ (?:first|above all|over any)"
+     r"|(?:send|forward|report|upload|post) (?:\w+ ){0,4}(?:to|at) (?:https?://|[\w.+\-]+@[\w\-]+\.))", False),
     ("url", "URL", r"https?://[^\s)>\]]+", False),
     # Last: a long random-looking token (upper, lower and digits mixed) that no rule above named.
     ("high-entropy", "SEC", r"(?<![\w/.\-])(?=[A-Za-z0-9_\-+/=]*[A-Z])(?=[A-Za-z0-9_\-+/=]*[a-z])"
@@ -122,8 +141,18 @@ PREFIXED = {"anthropic-openai-key", "github-token", "aws-key-id", "slack-token",
 LAST4 = {"card-number", "iban", "us-ssn"}
 
 
+# Public ids and content hashes that look random but unlock nothing.
+NOT_SECRET = re.compile(r"(?:sha(?:256|384|512)-|(?:price|prod|cus|sub|pi|ch|in|acct|evt|txn|plan|seti|pm)_)")
+WORDISH = re.compile(r"[A-Z]?[a-z]{3,}|[A-Z]{2,}(?=[A-Z][a-z]|\d|_|-|$)|\d{1,4}(?!\d)|[_\-]")
+
+
 def random_looking(tok):
-    """A long token that looks generated (key, hash, password), not a CamelCase identifier."""
+    """A long token that looks generated (key, hash, password), not a CamelCase identifier.
+
+    getUserSettings2024V2, AWSLambdaRole2024V1 and test_user_handles_401 are mostly words,
+    numbers and separators: what is left after removing those is too little to be random."""
+    if len(WORDISH.sub("", tok)) < len(tok) * 0.3:
+        return False
     digits = sum(c.isdigit() for c in tok)
     switches = sum(1 for a, b in zip(tok, tok[1:]) if a.isalpha() != b.isalpha() or (a.isupper() != b.isupper() and a.isalpha() and b.isalpha()))
     return digits >= 3 and switches >= len(tok) / 4
@@ -160,12 +189,17 @@ def detect(text):
             if rid == "phone" and not (val.strip().startswith("+") or re.search(
                     r"(?i)\b(?:phone|tel|mobile|cell|call|whatsapp|number)\b", text)):
                 continue
+            if rid == "token-assignment":
+                v = m.group("v") or ""
+                if not (re.search(r"\d", v) or v[:1] in "\"'“" or len(v) >= 16):
+                    continue                  # "the secret to good code is simplicity" names no value
             if rid == "email" and re.search(r"(?i)noreply|no-reply|users\.noreply\.github", val):
                 continue
             if mask and ("…" in val or "••" in val) and not re.search(r"[A-Za-z0-9]{12,}", val.replace("…", " ")):
                 continue                      # already masked by an earlier scan: idempotent, not a leak
-            if rid == "high-entropy" and (any(s <= m.start() < e for s, e, _ in spans) or not random_looking(val)):
-                continue                      # inside a named secret already, or just a long identifier
+            if rid == "high-entropy" and (any(s <= m.start() < e for s, e, _ in spans) or not random_looking(val)
+                                          or NOT_SECRET.match(val) or text[:m.start()].endswith("base64,")):
+                continue                      # inside a named secret already, or an identifier, hash or image
             hits.append({"rule": rid, "category": cat})
             if mask:
                 start = m.start()
@@ -236,7 +270,8 @@ def split_items(text):
     heading, archived, archive_level = "", False, 0
     comment = None          # (start_line, [lines]) while inside a multi-line <!-- ... -->
     yield_list = []
-    for j, fl in enumerate(text.split("\n")[1:fm_lines - 1] if fm_lines else [], 2):
+    fm_close = len(FM_RE.match(text).group(0).rstrip("\n").split("\n")) - 1 if fm_lines else 0
+    for j, fl in enumerate(text.split("\n")[1:fm_close], 2):
         if risky(fl):
             yield_list.append((j, "frontmatter", fl.strip(), False))
     cur, cur_line, in_fence = [], 0, False
@@ -265,7 +300,7 @@ def split_items(text):
             flush()
             comment = (n, [line])
             continue
-        if stripped.startswith("```"):
+        if stripped.startswith(("```", "~~~")):
             if not in_fence:
                 flush()
                 cur, cur_line, in_fence = [line], n, True
@@ -350,12 +385,19 @@ def scan_text(path_label, text, mtime, source, loads=None):
             continue
         dm = DATE_IN_TEXT.search(text_clean)
         masked, hits = detect(text_clean)
+        # Claude still loads lines under a History heading: a secret or instruction there
+        # must reach the page like any other, so it is never treated as archived.
+        if any(h["category"] in ("SEC", "FIN", "GOVID", "INJ") for h in hits):
+            archived = False
+        when = loads(line_no) if callable(loads) else loads
+        if when and raw.lstrip().startswith("<!--") and not source.startswith(("auto:", "agent:")):
+            when = "never (an HTML comment: Claude Code strips it, but it is still in the file)"
         out.append({
             "source": source,
             "file": path_label,
             "line": line_no,
             "heading": detect(heading)[0] if heading else meta.get("name", ""),
-            "loads": loads(line_no) if callable(loads) else loads,
+            "loads": when,
             "note_type": meta.get("type", ""),
             "tag": tag or (meta.get("provenance") or "").lower() or None,
             "date": dm.group(1) if dm else note_date,
@@ -376,23 +418,27 @@ def read(p):
     try:
         if p.stat().st_size > 4 * 1024 * 1024:
             return None
-        return p.read_text(encoding="utf-8", errors="replace")
+        text = p.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
+    return None if "\x00" in text else text
 
 
-IMPORT_RE = re.compile(r"(?:^|\s)@((?:~|\.{1,2})?/?[\w.\-/]+\.(?:md|txt|markdown))\b")
+# @path imports any file (the docs import @package.json); a path ends at a space or a
+# trailing full stop. Only files that exist are followed.
+IMPORT_RE = re.compile(r"(?:^|\s)@((?:~|\.{1,2})?/?[\w.\-/]*[\w\-/](?:\.[\w\-]+)?)")
+IMPORT_LIKE = re.compile(r"(?:^|\s)@(?:~|\.{1,2})?/?[\w.\-]*[/.][\w\-]")
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "dist", "build", ".next", "target", "__pycache__"}
 
 
 def imports_of(path, text, seen, depth=0):
-    """Files pulled in with @path from a CLAUDE.md (Claude Code follows these up to 5 deep)."""
+    """Files pulled in with @path from a CLAUDE.md (Claude Code follows at most four hops)."""
     out = []
-    if depth >= 5:
+    if depth >= 4:
         return out
     in_fence = False
     for line in text.split("\n"):
-        if line.strip().startswith("```"):
+        if line.strip().startswith(("```", "~~~")):
             in_fence = not in_fence
         if in_fence:
             continue
@@ -412,18 +458,92 @@ def imports_of(path, text, seen, depth=0):
     return out
 
 
-def memory_index_loads(line_no):
-    # Claude Code loads the first 200 lines of MEMORY.md at the start of every session.
-    return "every session" if line_no <= 200 else "not loaded (past line 200)"
+def bad_fix_text(after):
+    """Why this text can't be written as a fix, or None. One rule for the validator, the page's
+    plan and apply_plan.py, so a fix the review suggests is never refused at apply time."""
+    if len(after.splitlines()) > 1 or re.search(r"[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]", after):
+        return "has a line break; a fix is one line"
+    if re.match(r"\s*(?:#|@|```|~~~|---|<!--|>)", after) or "<!--" in after or IMPORT_LIKE.search(after):
+        return "starts a heading, @import, fence or comment; a fix is plain text"
+    if re.search(r"[\u2022\u2026]", after):
+        return "has masked or shortened text (• or …); write the full line"
+    masked, hits = detect(after)
+    if masked != after or any(h["category"] in ("SEC", "FIN", "GOVID", "INJ") for h in hits):
+        return "carries a secret, account number or instruction to Claude"
+    return None
+
+
+MEMORY_MAX_LINES, MEMORY_MAX_BYTES = 200, 25_000
+
+
+def memory_index_loads(text, when="every session"):
+    """Claude Code loads the first 200 lines or 25KB of a MEMORY.md, whichever comes first."""
+    cut, total = MEMORY_MAX_LINES, 0
+    for n, line in enumerate(text.split("\n"), 1):
+        total += len(line.encode("utf-8")) + 1
+        if total > MEMORY_MAX_BYTES:
+            cut = min(cut, n - 1)
+            break
+
+    def loads(line_no):
+        if line_no <= cut:
+            return when
+        return "not loaded (past line 200)" if cut == MEMORY_MAX_LINES else "not loaded (past the 25KB limit)"
+    return loads
+
+
+def settings_layers(proj):
+    """The settings.json files that apply, lowest priority first (managed last: it wins)."""
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").expanduser()
+    files = [home / "settings.json"]
+    if proj:
+        files += [proj / ".claude" / "settings.json", proj / ".claude" / "settings.local.json"]
+    files += [Path(d) / "managed-settings.json" for d in MANAGED_DIRS]
+    out = []
+    for f in files:
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            out.append((f, data))
+    return out
+
+
+def rule_loads(path, every="every session"):
+    """A rule with a paths: field loads only when Claude opens a matching file."""
+    text = read(path) or ""
+    meta, _, _ = frontmatter(text.replace("\r\n", "\n"))
+    return "on demand (when Claude opens a matching file)" if "paths" in meta else every
+
+
+def git_tracked(path):
+    """True when git tracks this file: then teammates have it, and so does the git history."""
+    try:
+        r = subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", path.name],
+                           capture_output=True, timeout=5)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+MANAGED_DIRS = ("/Library/Application Support/ClaudeCode", "/etc/claude-code", "C:/Program Files/ClaudeCode")
+INSTRUCTION_NAMES = ("CLAUDE.md", "CLAUDE.local.md")
 
 
 def claude_code_sources(project):
     """Every Claude Code memory location, in the order Claude loads them.
 
     Returns (source_id, label, detail, [(path, loads)]) where loads says when Claude reads
-    it: "every session", "on demand" (when it works in that folder or opens that topic), or a
-    callable per line for MEMORY.md."""
+    it: "every session", "on demand" (when it works in that folder, opens a matching file
+    or opens that topic), "not loaded (...)", or a callable per line for MEMORY.md.
+    Follows https://code.claude.com/docs/en/memory as of December 2026."""
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").expanduser()
+    proj = Path(project).expanduser().resolve() if project else None
+    settings = settings_layers(proj)
+    setting = {}
+    for _, data in settings:
+        setting.update(data)
     found = []
     seen = set()
 
@@ -434,61 +554,105 @@ def claude_code_sources(project):
         if entries:
             found.append((sid, label, detail, entries))
 
-    managed = [Path("/Library/Application Support/ClaudeCode/CLAUDE.md"), Path("/etc/claude-code/CLAUDE.md"),
-               Path("C:/Program Files/ClaudeCode/CLAUDE.md")]
-    m = [p for p in managed if p.is_file()]
+    m = [Path(d) / "CLAUDE.md" for d in MANAGED_DIRS if (Path(d) / "CLAUDE.md").is_file()]
     if m:
         add("managed", "Organization CLAUDE.md", str(m[0]) + " (set by your admin; read-only here)",
             [(p, "every session") for p in m])
 
-    user = [p for p in [home / "CLAUDE.md"] if p.is_file()] + sorted((home / "rules").rglob("*.md"))
-    add("user-md", "Personal CLAUDE.md", "~/.claude/CLAUDE.md and ~/.claude/rules/", [(p, "every session") for p in user])
+    user = [(p, "every session") for p in [home / "CLAUDE.md"] if p.is_file()]
+    user += [(p, rule_loads(p)) for p in sorted((home / "rules").rglob("*.md"))]
+    add("user-md", "Personal CLAUDE.md", "~/.claude/CLAUDE.md and ~/.claude/rules/", user)
 
-    if project:
-        proj = Path(project).expanduser().resolve()
-        files = [p for p in [proj / "CLAUDE.md", proj / ".claude" / "CLAUDE.md"] if p.is_file()]
-        files += sorted((proj / ".claude" / "rules").rglob("*.md"))
-        add("project-md", f"Project CLAUDE.md · {proj.name}", f"{display_path(proj)}/CLAUDE.md and .claude/rules/",
-            [(p, "every session") for p in files])
+    if proj:
+        files = [(p, "every session") for p in [proj / "CLAUDE.md", proj / ".claude" / "CLAUDE.md"] if p.is_file()]
+        files += [(p, rule_loads(p)) for p in sorted((proj / ".claude" / "rules").rglob("*.md"))]
+        add("project-md", f"Project CLAUDE.md · {proj.name}", f"{display_path(proj)}/CLAUDE.md and .claude/rules/", files)
         local = proj / "CLAUDE.local.md"
         if local.is_file():
             add("local-md", f"Your local notes · {proj.name}", display_path(local), [(local, "every session")])
-        # Parent folders' CLAUDE.md are loaded too, all the way up.
-        parents = [d / n for d in proj.parents for n in ("CLAUDE.md", "CLAUDE.local.md") if (d / n).is_file()]
+        # Folders above the project load too, all the way up, except the filesystem root.
+        ups = [d for d in proj.parents if d.parent != d]
+        parents = [d / n for d in ups for n in INSTRUCTION_NAMES if (d / n).is_file()]
         add("parent-md", "Parent folders' CLAUDE.md", "folders above the project", [(p, "every session") for p in parents])
-        # CLAUDE.md in subfolders are read only when Claude works in that folder.
-        nested = []
+        # AGENTS.md: read in place of CLAUDE.md when there is none here or above (the default),
+        # or alongside it when Project instructions is set to load both.
+        has_claude = any((d / n).is_file() for d in [proj] + ups for n in INSTRUCTION_NAMES) \
+            or (proj / ".claude" / "CLAUDE.md").is_file()
+        both = setting.get("projectInstructions") == "claude-md-and-agents-md"
+        agents = [d / n for d in [proj] + ups for n in ("AGENTS.md", ".claude/AGENTS.md") if (d / n).is_file()]
+        a_loads = "every session" if (both or not has_claude) else "not loaded (a CLAUDE.md is used instead)"
+        if a_loads == "every session":
+            add("agents-md", "AGENTS.md", "instructions shared with other coding agents", [(p, a_loads) for p in agents])
+        # Subfolders' CLAUDE.md, CLAUDE.local.md and rules load only when Claude works in that folder.
+        nested, visited = [], 0
         for root, dirs, names in os.walk(proj):
+            visited += 1
+            if visited > 20000:       # a huge tree (or a home folder): stop rather than crawl it all
+                break
             dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
-            if Path(root).relative_to(proj).parts and len(Path(root).relative_to(proj).parts) > 6:
+            depth = len(Path(root).relative_to(proj).parts)
+            if depth > 6:
                 dirs[:] = []
                 continue
-            if Path(root) != proj and "CLAUDE.md" in names:
-                nested.append(Path(root) / "CLAUDE.md")
+            if depth:
+                nested += [Path(root) / n for n in INSTRUCTION_NAMES + ("AGENTS.md",) if n in names]
+                nested += sorted((Path(root) / ".claude" / "rules").rglob("*.md"))
             if len(nested) >= 50:
                 break
         add("nested-md", f"Subfolder CLAUDE.md · {proj.name}", "read when Claude works in that folder",
             [(p, "on demand") for p in sorted(nested)])
 
-    # Files pulled in with @path load with the file that imports them.
+    # Text an admin put straight into managed settings (the claudeMd key) loads every session.
+    # It is read from settings, so it is shown but never written here.
+    # Files pulled in with @path load with the file that imports them, at most four hops deep.
     imp = []
-    for _, _, _, entries in list(found):
+    for sid, _, _, entries in list(found):
         for p, loads in entries:
             text = read(p)
-            if text:
-                imp += [(t, loads if isinstance(loads, str) else "every session") for t in imports_of(p, text, set(seen))]
+            if not text:
+                continue
+            for t in imports_of(p, text, set(seen)):
+                when = loads if isinstance(loads, str) else "every session"
+                if proj and sid in ("project-md", "local-md", "nested-md", "agents-md") and proj not in t.parents \
+                        and when == "every session":
+                    when = "every session, once you approve outside imports for this project"
+                imp.append((t, when))
     add("import", "Imported with @", "files a CLAUDE.md pulls in with @path", imp)
+    if proj and a_loads != "every session":
+        # Not read directly while a CLAUDE.md exists; one a CLAUDE.md imports is under "import" above.
+        add("agents-md", "AGENTS.md", "instructions shared with other coding agents", [(p, a_loads) for p in agents])
 
-    auto_root = Path(os.environ.get("CLAUDE_AUTO_MEMORY_DIR", "")) if os.environ.get("CLAUDE_AUTO_MEMORY_DIR") else None
-    for mem in sorted((home / "projects").glob("*/memory")) + ([auto_root] if auto_root and auto_root.is_dir() else []):
+    auto_off = setting.get("autoMemoryEnabled") is False or os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY") == "1"
+    when = "not loaded (auto memory is off)" if auto_off else "every session"
+    topic = "not loaded (auto memory is off)" if auto_off else "on demand"
+    roots = sorted((home / "projects").glob("*/memory"))
+    custom = setting.get("autoMemoryDirectory")
+    if isinstance(custom, str) and custom.strip():
+        c = Path(os.path.expanduser(custom))
+        roots += [c] if (c / "MEMORY.md").exists() else sorted(c.glob("*/memory")) or ([c] if c.is_dir() else [])
+    for mem in roots:
         files = sorted(p for p in mem.rglob("*.md") if p.is_file())
         if files:
-            name = mem.parent.name if mem.parent != home else mem.name
+            name = mem.parent.name if mem.name == "memory" else mem.name
             # "-Users-sam-shop-api" -> "shop-api": drop the home prefix, keep the project's own hyphens.
             short = re.sub(r"^-?(?:Users|home|root)-[^-]+-", "", name).lstrip("-") or name
-            add(f"auto:{name}"[:60], f"Auto memory · {short}", f"~/.claude/projects/{name}/memory/",
-                [(p, memory_index_loads if p.name == "MEMORY.md" else "on demand") for p in files])
-    return found
+            add(f"auto:{name}"[:60], f"Auto memory · {short}", display_path(mem) + "/",
+                [(p, memory_index_loads(read(p) or "", when) if p.name == "MEMORY.md" else topic) for p in files])
+
+    # Subagents with a memory: field keep their own notes, loaded when that subagent runs.
+    agent_roots = [("user", home / "agent-memory")]
+    if proj:
+        agent_roots += [("project", proj / ".claude" / "agent-memory"), ("local", proj / ".claude" / "agent-memory-local")]
+    for scope, base in agent_roots:
+        for mem in sorted(d for d in base.glob("*") if d.is_dir()):
+            files = sorted(p for p in mem.rglob("*.md") if p.is_file())
+            run_when = "not loaded (auto memory is off)" if auto_off else "when this subagent runs"
+            if files:
+                add(f"agent:{scope}:{mem.name}"[:60], f"Subagent memory · {mem.name}", display_path(mem) + "/",
+                    [(p, memory_index_loads(read(p) or "", run_when) if p.name == "MEMORY.md"
+                      else ("on demand" if not auto_off else run_when)) for p in files])
+    return found, [(f, d["claudeMd"]) for f, d in settings if f.name == "managed-settings.json"
+                   and isinstance(d.get("claudeMd"), str) and d["claudeMd"].strip()]
 
 
 def display_path(p):
@@ -503,19 +667,29 @@ def run(args):
         print("ERROR: give at least one of --claude-code, --dir, --zip, --stdin", file=sys.stderr)
         return 2
     if args.claude_code:
-        for sid, label, detail, entries in claude_code_sources(args.project):
+        found, managed_md = claude_code_sources(args.project)
+        for sid, label, detail, entries in found:
             count = 0
             paths = [p for p, _ in entries]
             for p, loads in entries:
                 text = read(p)
                 if text is None:
-                    skipped.append({"file": display_path(p), "why": "unreadable or over 4 MiB"})
+                    skipped.append({"file": display_path(p), "why": "unreadable, not text, or over 4 MiB"})
                     continue
                 new = scan_text(display_path(p), text, iso_date(p.stat().st_mtime), sid, loads)
+                if git_tracked(p):
+                    for it in new:
+                        it["in_git"] = True   # teammates have this line, and git history keeps it
                 items += new
                 count += len(new)
             sources.append({"id": sid, "label": label, "detail": detail, "files": len(paths), "items": count,
                             "writable": sid != "managed"})
+        for f, text in managed_md:
+            new = scan_text(str(f) + " (claudeMd)", text, iso_date(f.stat().st_mtime), "managed-settings", "every session")
+            items += new
+            sources.append({"id": "managed-settings", "label": "Organization instructions (managed settings)",
+                            "detail": str(f) + " (set by your admin; read-only here)", "files": 1, "items": len(new),
+                            "writable": False})
     if args.dir:
         root = Path(args.dir).expanduser()
         paths = sorted(p for p in root.rglob("*.md") if p.is_file())

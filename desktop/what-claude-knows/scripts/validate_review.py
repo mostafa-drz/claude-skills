@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scan_memory import COMPILED, IMPORT_RE, detect  # noqa: E402  (same detectors as the scan, so the two can't drift)
+from scan_memory import COMPILED, bad_fix_text, detect  # noqa: E402  (same detectors as the scan, so the two can't drift)
 
 CATEGORIES = {
     # id: severity
@@ -51,14 +51,8 @@ def unmasked(value):
 
 
 def bad_new_text(nt):
-    """The same rule apply_plan.py enforces: a fix is one plain line."""
-    if re.search(r"[\r\n]", nt):
-        return "is one line: no line breaks"
-    if re.match(r"\s*(?:#|@|```|~~~|---|<!--|>)", nt) or "<!--" in nt or IMPORT_RE.search(nt):
-        return "is plain text: no heading, @import, fence or comment"
-    if re.search(r"[\u2022\u2026]", nt):
-        return "has no masked or shortened text (• or …): write the full line"
-    return None
+    """The same rule apply_plan.py enforces (scan_memory.bad_fix_text)."""
+    return bad_fix_text(nt)
 
 
 def walk(value, path):
@@ -214,7 +208,7 @@ def run(argv):
             leak(f"{w}.suggest.new_text", nt)
             why_bad = bad_new_text(nt) if nt else None
             if why_bad:
-                errors.append(f"{w}.suggest.new_text: a fix {why_bad}")
+                errors.append(f"{w}.suggest.new_text: {why_bad}")
             nt_masked, nt_hits = detect(nt)
             if "SEC" in cats and any(h["category"] == "SEC" for h in nt_hits):
                 errors.append(f"{w}.suggest.new_text: still carries the secret. A secret is deleted, not edited")
@@ -242,6 +236,8 @@ def run(argv):
             else:
                 if t(m.get("file")) != it.get("file") or m.get("line") != it.get("line"):
                     errors.append(f"{w}.file/line: must be the scan's '{it.get('file')}' and {it.get('line')}; the apply step writes there")
+                if t(m.get("source")) != it.get("source"):
+                    errors.append(f"{w}.source: must be the scan's '{it.get('source')}'; the apply step checks it")
                 if t(m.get("fp")) != it.get("fp"):
                     errors.append(f"{w}.fp: must be the scan's fingerprint '{it.get('fp')}'; the apply step checks it")
                 if text and text != it.get("text") and not (text.endswith("…") and it.get("text", "").startswith(text[:-1].rstrip())):

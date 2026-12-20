@@ -81,11 +81,14 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/scan_memory.py --claude-code --project "$PWD
 
 Drop `--project` when the user said `--no-project` or the folder isn't a project; use the
 path they gave with `--project DIR`. This reads what Claude Code loads: the managed,
-personal and project CLAUDE.md files, `.claude/rules`, `CLAUDE.local.md`, CLAUDE.md in
-parent folders and subfolders, files pulled in with `@path`, and every project's auto
-memory under `~/.claude/projects/*/memory/`. Each item says when it loads (every session,
-on demand, or not at all past line 200 of MEMORY.md). Secrets hidden in headings, comments
-or frontmatter become items too, so nothing risky is out of view.
+personal and project CLAUDE.md files (and managed `claudeMd` text), `.claude/rules`,
+`CLAUDE.local.md`, `AGENTS.md`, CLAUDE.md in parent folders and subfolders, files pulled
+in with `@path`, every project's auto memory (`~/.claude/projects/*/memory/`, or
+`autoMemoryDirectory`) and subagent memory (`agent-memory/`). Each item says when it loads:
+every session, on demand (a subfolder, a path-scoped rule, a topic file), or not at all
+(past MEMORY.md's 200 lines or 25KB, an HTML comment, auto memory switched off). Items in
+a file git tracks are marked `in_git`. Secrets hidden in headings, comments or frontmatter
+become items too, so nothing risky is out of view.
 
 **Cloud sessions and memory tools.** If memory tools are available (`memory_list` /
 `memory_read`, or `mcp__memory__…`), list every note (every page), read each, and add

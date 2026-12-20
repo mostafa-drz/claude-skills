@@ -90,7 +90,11 @@ Three short parts:
    plain copies of the old files, secrets included: offer to delete it once the user is
    happy (`rm -r` that exact folder, after they say yes).
 2. **Do now**, for each `rotate` change: "Revoke and replace the {kind of key} where it was
-   issued: deleting the memory doesn't un-share it." Give no value.
+   issued: deleting the memory doesn't un-share it." Give no value. When the item was
+   `in_git`, add that the key is also in git history and in teammates' copies, so revoking
+   it is the only real fix.
+   For other changes to a file git tracks: the old line stays in git history, and the
+   change reaches teammates only once it is committed. Say so; don't commit for them.
 3. **Not changed**: skipped items with why, and anything outside this surface (claude.ai
    chat memory: run the Desktop version there, or Settings).
 

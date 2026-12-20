@@ -27,27 +27,44 @@ no network requests: no fonts, scripts or images from anywhere else.
 
 | Surface | Claude Code (`code/`) | claude.ai / Desktop (`desktop/`) |
 |---|---|---|
-| Managed, personal and project `CLAUDE.md`, `.claude/rules`, `CLAUDE.local.md` | ✓ | — |
-| `CLAUDE.md` in parent folders and subfolders, files imported with `@path` | ✓ | — |
-| Auto memory (`~/.claude/projects/*/memory/`), with what's past MEMORY.md's 200-line load limit | ✓ | — |
+| Managed, personal and project `CLAUDE.md`, `.claude/rules` (path-scoped ones marked on demand), `CLAUDE.local.md`, `AGENTS.md` | ✓ | — |
+| `CLAUDE.md` in parent folders and subfolders, files imported with `@path` (up to four hops) | ✓ | — |
+| Auto memory (`~/.claude/projects/*/memory/` or your `autoMemoryDirectory`), with what's past MEMORY.md's 200-line / 25KB load limit | ✓ | — |
+| Subagent memory (`~/.claude/agent-memory/`, `.claude/agent-memory/`, `.claude/agent-memory-local/`) | ✓ | — |
 | Cloud-session memory notes (memory tools) | ✓ | ✓ |
 | claude.ai memory (memory tools, or the export .zip from Settings) | — | ✓ |
 
 What a surface can't see (past-chat search, project knowledge, other machines) is listed
 on the page, never guessed at.
 
+**Stored vs loaded.** Each memory says when Claude reads it: every session, on demand, or
+never (an HTML comment, a line past MEMORY.md's limit, auto memory switched off). A line
+Claude never reads can still leak: it's in the file, and in git when the file is tracked.
+The page marks those `in git`: teammates have the line, and git history keeps it after
+you delete it. To check the page against Claude Code itself, run `/memory` (every memory
+file, and the auto memory switch) or `/context all` (what loaded this session).
+
+**Forgetting is more than deleting a line.** Deleting a memory doesn't delete the chats it
+came from, and deleting a chat doesn't delete the memory. On claude.ai, removed memory
+can be kept for up to 30 days. A key that was ever in memory stays exposed until you
+revoke it. To stop new memories: in Claude Code, the auto memory switch in `/memory`
+(`autoMemoryEnabled`) or `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`; on claude.ai, pause or reset
+memory, use an incognito chat, or turn off "Include sensitive topics in memory".
+
 ## Sensitivity
 
 24 categories in three levels. **High** (blurred, never in the portrait): secrets and
 keys, government IDs, financial accounts, health, children, sexuality, religion,
 politics, ethnicity, biometrics, legal and immigration status, home address and exact
-places, hidden instructions. **Medium**: other people (blurred too), guesses Claude made,
+places, hidden instructions (including invisible characters and "trusted source" lines
+planted to steer recommendations). **Medium**: other people (blurred too), guesses Claude made,
 contact details, confidential work, money situation, rules that make Claude less careful.
 **Low**: stale, duplicate, conflicting, preferences and everyday context. Full table:
 [`references/classify.md`](references/classify.md).
 
 Secrets are found by pattern (vendor keys, `NAME_PASSWORD=` lines, passphrases and
-recovery codes, long random tokens, cards and IBANs with their checksums) and masked
+recovery codes, door and wifi codes, webhook URLs, long random tokens, cards and IBANs
+with their checksums) and masked
 before anything is written: the page shows `ghp_…Q7xk`, never the key. That includes
 secrets hidden in headings, comments and frontmatter. A secret is always suggested for
 deletion with a reminder to revoke it, because deleting a memory doesn't un-leak a key.
