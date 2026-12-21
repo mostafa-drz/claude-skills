@@ -39,6 +39,14 @@ START = "<!-- BEGIN GENERATED CATALOG -->"
 END = "<!-- END GENERATED CATALOG -->"
 
 
+
+def top_tags(rows, n):
+    counts = {}
+    for row in rows:
+        for t in set(row["tags"]):
+            counts[t] = counts.get(t, 0) + 1
+    return sorted(counts, key=lambda t: (-counts[t], t))[:n]
+
 def frontmatter(path: Path) -> dict:
     """Parse the YAML frontmatter. Uses the same parser as check_frontmatter, so a file
     that validates cannot produce a different manifest than the one it was checked as."""
@@ -110,7 +118,7 @@ BUNDLES = {
     "personal-and-research": ("Personal", "Shopping research, screenshot and handwritten-note memory, wellbeing recaps."),
     "creative": ("Creative", "Brand-consistent images, voiceovers, short videos, carousels and SVG art."),
     "skill-authoring": ("Meta", "Create, extract, audit and publish Claude skills."),
-    "everyday-assistant": ("Personal", "Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants."),
+    "everyday-assistant": ("Personal", "Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants, music."),
 }
 
 
@@ -133,7 +141,9 @@ def marketplace(rows):
             "homepage": REPO,
             "repository": REPO,
             "license": "MIT",
-            "keywords": sorted({t for s in rows if s["bundle"] == bundle for t in s["tags"]})[:12],
+            # The 12 tags most shared across the bundle's skills (ties alphabetical), so the
+            # keywords say what the bundle is about rather than what sorts first.
+            "keywords": top_tags([s for s in rows if s["bundle"] == bundle], 12),
             "skills": paths,
         })
     return {

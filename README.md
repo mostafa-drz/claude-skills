@@ -55,7 +55,7 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | **personal-and-research** — Shopping research, screenshot and handwritten-note memory, wellbeing recaps. | `emotional-recap`, `organize-screenshots`, `remarkable-memory`, `screenshots-memory`, `shop-research`, `should-i-buy`, `weather` | `/plugin install personal-and-research --marketplace mostafa-drz/claude-skills` |
 | **creative** — Brand-consistent images, voiceovers, short videos, carousels and SVG art. | `creative-studio`, `svg-art` | `/plugin install creative --marketplace mostafa-drz/claude-skills` |
 | **skill-authoring** — Create, extract, audit and publish Claude skills. | `audit-skills`, `extract-skill`, `publish-skills`, `skill-creator` | `/plugin install skill-authoring --marketplace mostafa-drz/claude-skills` |
-| **everyday-assistant** — Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants. | `day-timeline`, `inbox-catchup`, `learn-today`, `make-it-itinerary`, `make-it-runbook`, `one-thing-today`, `quick-adventure`, `remarkable-memory`, `research-assistant`, `take-care-of-my-plant`, `which-chart`, `which-to-buy` | `/plugin install everyday-assistant --marketplace mostafa-drz/claude-skills` |
+| **everyday-assistant** — Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants, music. | `day-timeline`, `inbox-catchup`, `learn-today`, `make-it-itinerary`, `make-it-runbook`, `one-thing-today`, `quick-adventure`, `remarkable-memory`, `research-assistant`, `sort-liked-songs`, `take-care-of-my-plant`, `which-chart`, `which-to-buy` | `/plugin install everyday-assistant --marketplace mostafa-drz/claude-skills` |
 
 ### Claude Code (51)
 
@@ -113,7 +113,7 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | [`/workday-summary`](code/workday-summary/SKILL.md) | Summarizes work done today into timesheet-ready bullet points. | Yes |
 | [`/workflow-advisor`](code/workflow-advisor/SKILL.md) | Analyzes recent Claude Code conversations and local Claude state (skills, settings, memory files, CLAUDE.md), researches the latest Claude Code features and best practices online, and suggests one workflow improvement at a time with reasoning and a concrete action item. | Yes |
 
-### Claude Desktop (12)
+### Claude Desktop (13)
 
 | Skill | What it does | Side effects |
 |---|---|---|
@@ -126,6 +126,7 @@ cp -r claude-skills/code/whats-next ~/.claude/skills/
 | <img src="desktop/quick-adventure/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/quick-adventure`](desktop/quick-adventure/SKILL.md) | Turns a one-line brief into a short trip plan: picks one destination and dates, checks conditions, prices and booking rules online, adds a backup version for bad weather, and delivers one illustrated page. | No |
 | <img src="desktop/remarkable-memory/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/remarkable-memory`](desktop/remarkable-memory/SKILL.md) | Turns handwritten reMarkable notes into a queryable semantic memory, on Claude Desktop. | Yes |
 | [`/research-assistant`](desktop/research-assistant/SKILL.md) | Researches a topic systematically and produces a structured briefing. | No |
+| <img src="desktop/sort-liked-songs/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/sort-liked-songs`](desktop/sort-liked-songs/SKILL.md) | Sorts a user's Spotify Liked Songs into the playlists they already made, through Claude's Spotify connector. | Yes |
 | <img src="desktop/take-care-of-my-plant/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/take-care-of-my-plant`](desktop/take-care-of-my-plant/SKILL.md) | Identifies a plant from a photo, builds a care profile, and keeps its watering, feeding and repotting history in a store the user already has — Filesystem, Google Drive, or Notion. | Yes |
 | <img src="desktop/which-chart/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/which-chart`](desktop/which-chart/SKILL.md) | Recommends the right chart for your data and use case: reads data or screenshots, asks up to 3 questions, then gives one pick and alternatives drawn from your rows. | No |
 | <img src="desktop/which-to-buy/icon.svg" width="20" height="20" alt="" valign="middle"> &nbsp; [`/which-to-buy`](desktop/which-to-buy/SKILL.md) | Compares 2-5 products side by side on one page: specs, prices, visual differences, and a pick for what matters to you. | Yes |

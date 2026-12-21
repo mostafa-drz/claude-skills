@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <title>A liked song sorted into one of three lists</title>
+  <g stroke="#9ca3af" opacity="0.55">
+    <path d="M27 14h14M27 24h14M27 34h14"/>
+  </g>
+  <path d="M27 24h14" stroke="#ff5722"/>
+  <path d="M12.5 29.5c-4-3-7-5.6-7-9a3.6 3.6 0 0 1 7-1.2 3.6 3.6 0 0 1 7 1.2c0 3.4-3 6-7 9z" stroke="#ff5722"/>
+  <path d="M19 24h4.5" stroke="#ff5722"/>
+  <path d="M21.5 21.5L24 24l-2.5 2.5" stroke="#ff5722"/>
+</svg>

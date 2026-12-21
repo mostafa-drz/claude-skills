@@ -1,0 +1,350 @@
+{
+ "id": "2026-12-20-12-b16116",
+ "date": "2026-12-20",
+ "settings": {
+  "window": 50,
+  "sure": 0.6,
+  "maybe": 0.35,
+  "second": 0.72,
+  "second_on": true,
+  "close": 0.1
+ },
+ "liked_uri": "spotify:playlist:Ex4mpleL1kedS0ngsUr1000",
+ "mode": "normal",
+ "playlists": [
+  {
+   "uri": "spotify:playlist:S0f1LTuxMOXmuiTWTLX0P6",
+   "name": "Sunday Slow Burn",
+   "url": "https://open.spotify.com/playlist/S0f1LTuxMOXmuiTWTLX0P6",
+   "size": 24
+  },
+  {
+   "uri": "spotify:playlist:MJ3owNJhHS17yiTHLtFKsi",
+   "name": "Desert House",
+   "url": "https://open.spotify.com/playlist/MJ3owNJhHS17yiTHLtFKsi",
+   "size": 31
+  },
+  {
+   "uri": "spotify:playlist:MiA6n5PeGNSadnvQNvSwv5",
+   "name": "Old Tehran Radio",
+   "url": "https://open.spotify.com/playlist/MiA6n5PeGNSadnvQNvSwv5",
+   "size": 9
+  },
+  {
+   "uri": "spotify:playlist:CA792wc4IliJH7ee2McbZo",
+   "name": "Late Train Rap",
+   "url": "https://open.spotify.com/playlist/CA792wc4IliJH7ee2McbZo",
+   "size": 17
+  },
+  {
+   "uri": "spotify:playlist:VXJ39GFxuJpQbKQM4ih8Zc",
+   "name": "Run Club 170",
+   "url": "https://open.spotify.com/playlist/VXJ39GFxuJpQbKQM4ih8Zc",
+   "size": 22
+  }
+ ],
+ "songs": [
+  {
+   "uri": "spotify:track:E5AlNPorWJnJ1qxmrQSpXn",
+   "name": "Tuk Tuk (feat. ÄTNA)",
+   "url": "https://open.spotify.com/track/E5AlNPorWJnJ1qxmrQSpXn",
+   "artists": [
+    "Solomun",
+    "Inéz",
+    "ÄTNA"
+   ],
+   "album": "Nobody Is Not Loved",
+   "bpm": 122,
+   "explicit": false,
+   "picks": [
+    {
+     "playlist": "spotify:playlist:MJ3owNJhHS17yiTHLtFKsi",
+     "confidence": 0.86,
+     "basis": "artist",
+     "reasons": [
+      "Solomun is already here (3 songs)",
+      "tempo 122 BPM sits in this playlist's usual range"
+     ],
+     "checked": true,
+     "rank": "best"
+    }
+   ],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:zLgTLqtRQ4KjqSN1rIs6OW",
+   "name": "Az An Zaman (2026 Mix)",
+   "url": "https://open.spotify.com/track/zLgTLqtRQ4KjqSN1rIs6OW",
+   "artists": [
+    "Ventura Bleu",
+    "Hayedeh"
+   ],
+   "album": "Az An Zaman",
+   "bpm": 100,
+   "explicit": false,
+   "picks": [
+    {
+     "playlist": "spotify:playlist:MJ3owNJhHS17yiTHLtFKsi",
+     "confidence": 0.78,
+     "basis": "artist",
+     "reasons": [
+      "Ventura Bleu is already here (2 songs)"
+     ],
+     "checked": true,
+     "rank": "best"
+    },
+    {
+     "playlist": "spotify:playlist:MiA6n5PeGNSadnvQNvSwv5",
+     "confidence": 0.73,
+     "basis": "judgment",
+     "reasons": [
+      "Hayedeh's 1970s vocal is the heart of this mix; the list is her era"
+     ],
+     "checked": true,
+     "rank": "also"
+    }
+   ],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:lw5dQFdc03n3AGWy9tN9b8",
+   "name": "Gole Sangam",
+   "url": "https://open.spotify.com/track/lw5dQFdc03n3AGWy9tN9b8",
+   "artists": [
+    "Googoosh"
+   ],
+   "album": "Golden Hits",
+   "bpm": 96,
+   "explicit": false,
+   "picks": [
+    {
+     "playlist": "spotify:playlist:MiA6n5PeGNSadnvQNvSwv5",
+     "confidence": 0.74,
+     "basis": "judgment",
+     "reasons": [
+      "A 1970s Googoosh recording, like the Hayedeh and Vigen songs here"
+     ],
+     "checked": true,
+     "rank": "best"
+    }
+   ],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:P7StEWCRyrupcghKaGFfLd",
+   "name": "Tahamol Kon",
+   "url": "https://open.spotify.com/track/P7StEWCRyrupcghKaGFfLd",
+   "artists": [
+    "Houshmand Aghili"
+   ],
+   "album": "Tahamol Kon",
+   "bpm": 88,
+   "explicit": false,
+   "picks": [
+    {
+     "playlist": "spotify:playlist:S0f1LTuxMOXmuiTWTLX0P6",
+     "confidence": 0.63,
+     "basis": "artist",
+     "reasons": [
+      "Houshmand Aghili is already here (1 song), 1 elsewhere",
+      "close call with another playlist, so it's left for you to tick"
+     ],
+     "checked": false,
+     "rank": "best"
+    },
+    {
+     "playlist": "spotify:playlist:MiA6n5PeGNSadnvQNvSwv5",
+     "confidence": 0.6,
+     "basis": "artist",
+     "reasons": [
+      "Its featured singer is here too (2 songs)"
+     ],
+     "checked": false,
+     "rank": "alt"
+    }
+   ],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:mLflhIMTBVSubsiOIQK0cQ",
+   "name": "Refigh",
+   "url": "https://open.spotify.com/track/mLflhIMTBVSubsiOIQK0cQ",
+   "artists": [
+    "Tohi",
+    "Reza Pishro"
+   ],
+   "album": "Refigh",
+   "bpm": 99,
+   "explicit": true,
+   "picks": [
+    {
+     "playlist": "spotify:playlist:CA792wc4IliJH7ee2McbZo",
+     "confidence": 0.91,
+     "basis": "artist",
+     "reasons": [
+      "Reza Pishro is already here (4 songs)",
+      "tempo 99 BPM sits in this playlist's usual range"
+     ],
+     "checked": true,
+     "rank": "best"
+    }
+   ],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:NbA0W6upHzTwpY9qgTWEjf",
+   "name": "Talk of the Town",
+   "url": "https://open.spotify.com/track/NbA0W6upHzTwpY9qgTWEjf",
+   "artists": [
+    "Fred again..",
+    "Sammy Virji",
+    "Reggie"
+   ],
+   "album": "USB",
+   "bpm": 130,
+   "explicit": false,
+   "picks": [],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:lwkcwpxMigUlUCsxac5zVd",
+   "name": "Baby again..",
+   "url": "https://open.spotify.com/track/lwkcwpxMigUlUCsxac5zVd",
+   "artists": [
+    "Fred again..",
+    "Skrillex",
+    "Four Tet"
+   ],
+   "album": "USB",
+   "bpm": 127,
+   "explicit": false,
+   "picks": [],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:fDx0NhTNnnCixBP8bn6OSX",
+   "name": "Piensas En Mi",
+   "url": "https://open.spotify.com/track/fDx0NhTNnnCixBP8bn6OSX",
+   "artists": [
+    "LATIN MAFIA",
+    "Fred again.."
+   ],
+   "album": "USB",
+   "bpm": 116,
+   "explicit": false,
+   "picks": [],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:PAHQ95GHzq6nJE3CurxF4y",
+   "name": "leavemealone",
+   "url": "https://open.spotify.com/track/PAHQ95GHzq6nJE3CurxF4y",
+   "artists": [
+    "Fred again..",
+    "Baby Keem"
+   ],
+   "album": "USB",
+   "bpm": 174,
+   "explicit": true,
+   "picks": [
+    {
+     "playlist": "spotify:playlist:VXJ39GFxuJpQbKQM4ih8Zc",
+     "confidence": 0.55,
+     "basis": "judgment",
+     "reasons": [
+      "Drum-and-bass tempo at 174 BPM, the pace this list runs at"
+     ],
+     "checked": false,
+     "rank": "best"
+    }
+   ],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:xUUXVXOrcERZIXrOYXBlXq",
+   "name": "Masâr",
+   "url": "https://open.spotify.com/track/xUUXVXOrcERZIXrOYXBlXq",
+   "artists": [
+    "Le Trio Joubran"
+   ],
+   "album": "Majâz",
+   "bpm": 92,
+   "explicit": false,
+   "picks": [
+    {
+     "playlist": "spotify:playlist:S0f1LTuxMOXmuiTWTLX0P6",
+     "confidence": 0.66,
+     "basis": "judgment",
+     "reasons": [
+      "Slow oud trio; this list is quiet, acoustic and unhurried"
+     ],
+     "checked": false,
+     "rank": "best"
+    }
+   ],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:Qg5tbTivtdCHW6wxKSj9k0",
+   "name": "Proper Education",
+   "url": "https://open.spotify.com/track/Qg5tbTivtdCHW6wxKSj9k0",
+   "artists": [
+    "Eric Prydz",
+    "Floyd"
+   ],
+   "album": "Proper Education",
+   "bpm": 124,
+   "explicit": false,
+   "picks": [
+    {
+     "playlist": "spotify:playlist:MJ3owNJhHS17yiTHLtFKsi",
+     "confidence": 0.62,
+     "basis": "artist",
+     "reasons": [
+      "Eric Prydz is already here (1 song)"
+     ],
+     "checked": true,
+     "rank": "best"
+    }
+   ],
+   "others": []
+  },
+  {
+   "uri": "spotify:track:YpEVzdVd4Jc5j9Y7fBgmsE",
+   "name": "The Box",
+   "url": "https://open.spotify.com/track/YpEVzdVd4Jc5j9Y7fBgmsE",
+   "artists": [
+    "Roddy Ricch"
+   ],
+   "album": "Please Excuse Me for Being Antisocial",
+   "bpm": 117,
+   "explicit": true,
+   "picks": [],
+   "others": [],
+   "note": "US rap; Late Train Rap is all Persian rap, so this stays in Liked Songs."
+  }
+ ],
+ "scanned": 33,
+ "already_sorted": 21,
+ "hidden": 7,
+ "more_new": 0,
+ "bookmarks": {
+  "newest": "spotify:track:E5AlNPorWJnJ1qxmrQSpXn",
+  "oldest": "spotify:track:YpEVzdVd4Jc5j9Y7fBgmsE",
+  "gaps": [],
+  "end": false,
+  "backlog": true
+ },
+ "mirrors": [],
+ "suggestions": [
+  {
+   "name": "Fred again.. & friends",
+   "songs": [
+    6,
+    7,
+    8
+   ],
+   "why": "Three Fred again.. collaborations, and no UK dance playlist to put them in."
+  }
+ ]
+}
