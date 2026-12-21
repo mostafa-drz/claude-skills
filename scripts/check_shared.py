@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OWN = {"SKILL.md", "README.md", "evals/evals.json"}
 SHARED_DIRS = ("assets/", "scripts/", "references/", "evals/")
 # Files only the Claude Code copy has, per skill: it alone writes memory files.
-ONLY_CODE = {"what-claude-knows": {"scripts/apply_plan.py", "references/apply.md", "references/help.md"}}
+ONLY_CODE = {"what-claude-knows": {"scripts/apply_plan.py", "references/apply.md", "references/help.md",
+                                           "evals/test_scripts.py"}}
 
 
 def main():
