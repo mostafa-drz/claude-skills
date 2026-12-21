@@ -172,7 +172,7 @@
       "name": "personal-and-research",
       "source": "./",
       "strict": false,
-      "description": "Shopping research, screenshot and handwritten-note memory, wellbeing recaps.",
+      "description": "Shopping research, screenshot and handwritten-note memory, wellbeing recaps, a review of what Claude remembers about you.",
       "category": "personal",
       "author": {
         "name": "Mostafa Darehzereshki",
@@ -182,18 +182,18 @@
       "repository": "https://github.com/mostafa-drz/claude-skills",
       "license": "MIT",
       "keywords": [
+        "memory",
         "browser-automation",
         "claude-in-chrome",
         "knowledge-base",
-        "memory",
         "second-brain",
         "shopping",
+        "artifact",
+        "auto-memory",
+        "claude-md",
         "decision",
         "declutter",
-        "files",
-        "handwriting",
-        "macos",
-        "mcp"
+        "files"
       ],
       "skills": [
         "./code/emotional-recap",
@@ -202,7 +202,8 @@
         "./code/screenshots-memory",
         "./code/shop-research",
         "./code/should-i-buy",
-        "./code/weather"
+        "./code/weather",
+        "./code/what-claude-knows"
       ]
     },
     {
@@ -264,7 +265,7 @@
       "name": "everyday-assistant",
       "source": "./",
       "strict": false,
-      "description": "Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants, music.",
+      "description": "Claude Desktop and claude.ai skills: daily focus, learning, inbox, trips, runbooks, buying, charts, plants, music, memory review.",
       "category": "personal",
       "author": {
         "name": "Mostafa Darehzereshki",
@@ -299,6 +300,7 @@
         "./desktop/research-assistant",
         "./desktop/sort-liked-songs",
         "./desktop/take-care-of-my-plant",
+        "./desktop/what-claude-knows",
         "./desktop/which-chart",
         "./desktop/which-to-buy"
       ]
